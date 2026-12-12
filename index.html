@@ -96,6 +96,10 @@ pre{margin:0 0 14px;background:var(--field);border:1px solid var(--line);border-
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .set label{display:block;margin-bottom:12px}
 .msg{font-size:13px;color:var(--mute);min-height:20px;margin:10px 0 0}
+#lockArea.locked{opacity:.4;pointer-events:none;user-select:none}
+#lockMsg{display:none;margin:8px 0 0;font-size:14px;font-weight:600;color:var(--short)}
+.needname #lockMsg{display:block}
+.needname #counter{border-color:var(--short);box-shadow:0 0 0 3px var(--short-bg)}
 @media(min-width:900px){h1{font-size:40px}}
 </style>
 </head>
@@ -113,6 +117,7 @@ pre{margin:0 0 14px;background:var(--field);border:1px solid var(--line);border-
  <div class="card">
   <p class="lab"><label for="counter">Counted by (name)</label></p>
   <input class="t" id="counter" autocomplete="name" placeholder="Your name">
+  <p id="lockMsg">Type your name first to start counting.</p>
  </div>
  <div class="card date">
   <button class="nav" id="prev" type="button" aria-label="Previous day">‹</button>
@@ -120,6 +125,7 @@ pre{margin:0 0 14px;background:var(--field);border:1px solid var(--line);border-
   <button class="nav" id="next" type="button" aria-label="Next day">›</button>
  </div>
 
+ <div id="lockArea">
  <div class="card">
   <h2>Cash-up for the day</h2>
   <div class="sum">
@@ -147,6 +153,7 @@ pre{margin:0 0 14px;background:var(--field);border:1px solid var(--line);border-
  <div class="actions">
   <button class="btn main" id="openRc" type="button">Combined receipt (both tills)</button>
   <button class="btn danger" id="openClr" type="button">Clear this till for this day</button>
+ </div>
  </div>
  <p class="sync" id="sync"></p>
  <p class="note">Every value saves by itself for each date. Use the arrows or tap the date to look at past days.</p>
@@ -254,6 +261,11 @@ function render() {
   $('dSub').textContent = diffDays === 0 ? 'today' : diffDays === -1 ? 'yesterday' : diffDays === 1 ? 'tomorrow' : diffDays < 0 ? (-diffDays)+' days ago' : 'in '+diffDays+' days';
   $('pick').value = date;
   fill($('counter'), dd.counter || '');
+  // nothing can be counted until the person counting types their name
+  const locked = !(dd.counter || '').trim();
+  document.body.classList.toggle('needname', locked);
+  $('lockArea').classList.toggle('locked', locked);
+  $('lockArea').querySelectorAll('input, button').forEach(el => el.disabled = locked);
   fill($('fund'), (fundOf(t, venue)/100).toFixed(2));
   fill($('sales'), t.sales == null ? '' : (t.sales/100).toFixed(2));
   DEN.forEach(c => {
