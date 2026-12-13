@@ -193,6 +193,7 @@ h1{white-space:nowrap}
  </div>
  </div>
  <p class="sync" id="sync"></p>
+ <p class="sync" id="awake"></p>
  <p class="note">Every value saves by itself for each date. Use the arrows or tap the date to look at past days.</p>
 </main>
 
@@ -614,6 +615,21 @@ setSync('Saved on this device');
     const k = m[e.key] || e.key;
     if (/^[0-9]$/.test(k) || '+-*/%.='.includes(k) && k.length === 1 || k === 'back' || k === 'C') { e.preventDefault(); press(k); }
   });
+}
+// ---------- keep the screen on while counting ----------
+{
+  let lock = null;
+  async function wake() {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      $('awake').textContent = 'Screen stays on while this page is open.';
+      lock.addEventListener('release', () => { lock = null; });
+    } catch (e) { /* refused (e.g. battery saver): screen follows the phone setting */ }
+  }
+  document.addEventListener('visibilitychange', wake);
+  ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, wake, { passive: true }));
+  wake();
 }
 // no pinch zoom on iPhone (Safari ignores user-scalable=no)
 document.addEventListener('gesturestart', e => e.preventDefault());
