@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Cash Count</title>
 <meta name="theme-color" content="#232323">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -100,6 +100,22 @@ pre{margin:0 0 14px;background:var(--field);border:1px solid var(--line);border-
 #lockMsg{display:none;margin:8px 0 0;font-size:14px;font-weight:600;color:var(--short)}
 .needname #lockMsg{display:block}
 .needname #counter{border-color:var(--short);box-shadow:0 0 0 3px var(--short-bg)}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+button,input,label{touch-action:manipulation}
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--gold);color:#232323;box-shadow:0 6px 18px rgba(0,0,0,.28);display:grid;place-items:center;z-index:5}
+.fab svg{width:28px;height:28px}
+main{padding-bottom:96px}
+#calc{width:min(380px,calc(100% - 24px))}
+.cdisp{padding:14px 16px 10px;text-align:right;border-bottom:1px solid var(--line)}
+.cexpr{min-height:22px;font-size:15px;color:var(--mute);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cres{font-size:38px;font-weight:700;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px}
+.keys button{min-height:58px;border-radius:14px;border:1px solid var(--line);background:var(--field);font-size:22px;font-weight:600}
+.keys .op{background:var(--card);color:var(--gold-d);font-size:24px}
+.keys .eq{background:var(--gold);color:#232323;border-color:var(--gold)}
+.keys .fn{color:var(--short);font-size:18px}
+.keys .zero{grid-column:span 2}
+.cuse{display:block;width:calc(100% - 24px);margin:0 12px 12px}
 @media(min-width:900px){h1{font-size:40px}}
 </style>
 </head>
@@ -158,6 +174,21 @@ pre{margin:0 0 14px;background:var(--field);border:1px solid var(--line);border-
  <p class="sync" id="sync"></p>
  <p class="note">Every value saves by itself for each date. Use the arrows or tap the date to look at past days.</p>
 </main>
+
+<button class="fab" id="openCalc" type="button" aria-label="Calculator" title="Calculator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></button>
+
+<dialog id="calc">
+ <div class="dh"><h3>Calculator</h3><button type="button" data-close aria-label="Close">×</button></div>
+ <div class="cdisp"><div class="cexpr" id="cExpr"></div><div class="cres" id="cRes">0</div></div>
+ <div class="keys" id="keys">
+  <button type="button" class="fn" data-k="C">C</button><button type="button" class="fn" data-k="back" aria-label="Delete">⌫</button><button type="button" class="op" data-k="%">%</button><button type="button" class="op" data-k="/" aria-label="Divide">÷</button>
+  <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" class="op" data-k="*" aria-label="Times">×</button>
+  <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" class="op" data-k="-" aria-label="Minus">−</button>
+  <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" class="op" data-k="+" aria-label="Plus">+</button>
+  <button type="button" class="zero" data-k="0">0</button><button type="button" data-k="." aria-label="Decimal comma">,</button><button type="button" class="eq" data-k="=">=</button>
+ </div>
+ <button class="btn ghost cuse" id="cUse" type="button" hidden></button>
+</dialog>
 
 <dialog id="rc">
  <div class="dh"><h3>Combined receipt</h3><button type="button" data-close aria-label="Close">×</button></div>
@@ -395,6 +426,94 @@ $('saveSet').onclick = () => {
 render();
 
 setSync('Saved on this device');
+// ---------- calculator ----------
+{
+  let expr = '', lastField = null, done = false;
+  const OPS = '+-*/';
+  const show = s => s.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/\./g, ',');
+  const fmt = n => n.toLocaleString('it-IT', { maximumFractionDigits: 10 });
+  function calc(s) {
+    // tokens: numbers (with optional %), operators; * and / before + and -
+    const t = s.match(/\d*\.?\d+%?|\d+\.%?|[+\-*/]/g);
+    if (!t) return null;
+    const vals = [], ops = [], rel = [];
+    let expectNum = true, sign = 1;
+    for (const k of t) {
+      if (expectNum) {
+        if (k === '-') { sign = -sign; continue; }
+        if (OPS.includes(k)) continue;
+        let v = parseFloat(k); if (k.endsWith('%')) v /= 100;
+        // "50 + 10%" means 50 + 10% of 50, like a shop calculator
+        rel[vals.length] = k.endsWith('%') && '+-'.includes(ops[ops.length - 1] || '*');
+        vals.push(sign * v); sign = 1; expectNum = false;
+      } else { ops.push(k); expectNum = true; }
+    }
+    if (ops.length >= vals.length) ops.length = vals.length - 1;
+    const v2 = [vals[0]], o2 = [], r2 = [false];
+    ops.forEach((o, i) => {
+      const b = vals[i + 1];
+      if (o === '*') v2[v2.length - 1] *= b;
+      else if (o === '/') v2[v2.length - 1] = b === 0 ? NaN : v2[v2.length - 1] / b;
+      else { o2.push(o); v2.push(b); r2.push(!!rel[i + 1]); }
+    });
+    let r = v2[0];
+    o2.forEach((o, i) => { const b = r2[i + 1] ? r * v2[i + 1] : v2[i + 1]; r = o === '+' ? r + b : r - b; });
+    return isFinite(r) ? Math.round(r * 1e8) / 1e8 : NaN;
+  }
+  function paint() {
+    const r = calc(expr);
+    $('cExpr').textContent = done ? '' : show(expr);
+    $('cRes').textContent = expr === '' ? '0' : r === null ? '0' : isNaN(r) ? 'Error' : fmt(r);
+    const ok = lastField && !lastField.disabled && r !== null && !isNaN(r);
+    $('cUse').hidden = !ok;
+    if (ok) $('cUse').textContent = 'Put ' + fmt(r) + ' in ' + lastField.dataset.name;
+  }
+  function press(k) {
+    const last = expr.slice(-1);
+    if (k === 'C') { expr = ''; done = false; }
+    else if (k === 'back') { expr = done ? '' : expr.slice(0, -1); done = false; }
+    else if (k === '=') { const r = calc(expr); if (r !== null && !isNaN(r)) { expr = String(r); done = true; } }
+    else if (OPS.includes(k)) {
+      done = false;
+      if (expr === '' && k !== '-') return;
+      expr = (OPS.includes(last) ? expr.slice(0, -1) : expr) + k;
+    }
+    else if (k === '%') { if (/\d$/.test(expr)) expr += '%'; done = false; }
+    else if (k === '.') {
+      if (done) { expr = ''; done = false; }
+      const tail = expr.split(/[+\-*/]/).pop();
+      if (!tail.includes('.')) expr += (tail === '' ? '0.' : '.');
+    }
+    else { if (done) { expr = ''; done = false; } if (last !== '%') expr += k; }
+    paint();
+  }
+  const names = { fund: 'Opening fund', sales: 'Cash sales' };
+  const track = e => {
+    const el = e.target;
+    if (el.closest && el.closest('#lockArea') && el.type === 'number') {
+      lastField = el;
+      el.dataset.name = names[el.id] || el.getAttribute('aria-label').replace('How many ', '') + ' count';
+    }
+  };
+  document.addEventListener('focusin', track);
+  document.addEventListener('pointerdown', track);
+  $('keys').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) press(b.dataset.k); });
+  $('openCalc').onclick = () => { paint(); $('calc').showModal(); };
+  $('cUse').onclick = () => {
+    const r = calc(expr); if (!lastField || r === null || isNaN(r)) return;
+    const isCount = lastField.id[0] === 'c';
+    lastField.value = isCount ? Math.max(0, Math.round(r)) : r.toFixed(2);
+    lastField.dispatchEvent(new Event('input', { bubbles: true }));
+    $('calc').close();
+  };
+  $('calc').addEventListener('keydown', e => {
+    const m = { Enter: '=', Backspace: 'back', Delete: 'C', ',': '.', x: '*', X: '*' };
+    const k = m[e.key] || e.key;
+    if (/^[0-9]$/.test(k) || '+-*/%.='.includes(k) && k.length === 1 || k === 'back' || k === 'C') { e.preventDefault(); press(k); }
+  });
+}
+// no pinch zoom on iPhone (Safari ignores user-scalable=no)
+document.addEventListener('gesturestart', e => e.preventDefault());
 }
 </script>
 </body>
