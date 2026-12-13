@@ -18,7 +18,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f1ea,#141413);--card:light-dark(#fff,#1f1e1c);--ink:light-dark(#232323,#f1ede4);
 --mute:light-dark(#77736b,#a29d93);--line:light-dark(#e6e1d6,#34322e);--gold:#e9c47f;--gold-d:light-dark(#9a7330,#e9c47f);
---field:light-dark(#faf8f3,#282724);--top:#232323;--short:light-dark(#b42318,#ff8a80);--short-bg:light-dark(#fde8e6,#3a1e1b);
+--on-gold:#232323;--field:light-dark(#faf8f3,#282724);--top:#232323;--short:light-dark(#b42318,#ff8a80);--short-bg:light-dark(#fde8e6,#3a1e1b);
 --over:light-dark(#1f7a3d,#7ddc9a);--over-bg:light-dark(#e3f4e8,#17301f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -55,7 +55,7 @@ input.t{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10
 .diff span{font-size:13px;font-weight:700;border-radius:99px;padding:4px 10px;background:var(--line)}
 .diff.short{background:var(--short-bg);color:var(--short)}.diff.short span{background:var(--short);color:var(--card)}
 .diff.over{background:var(--over-bg);color:var(--over)}.diff.over span{background:var(--over);color:var(--card)}
-.diff.ok span{background:var(--gold);color:#232323}
+.diff.ok span{background:var(--gold);color:var(--on-gold)}
 h2{font-size:17px;margin:0 0 2px}
 .hint{font-size:13px;color:var(--mute);margin:0 0 8px}
 .den{display:grid;grid-template-columns:64px minmax(0,1fr) 92px;align-items:center;gap:8px;min-height:54px;border-bottom:1px solid var(--line)}
@@ -81,7 +81,7 @@ pre .rd{color:var(--short);font-weight:700}
 .chk input{width:22px;height:22px;margin-top:2px;accent-color:#9a7330}
 .actions{display:grid;gap:8px}
 .btn{min-height:50px;border-radius:14px;border:0;font-weight:700;font-size:16px;padding:0 16px}
-.btn.main{background:var(--gold);color:#232323}
+.btn.main{background:var(--gold);color:var(--on-gold)}
 .btn.ghost{background:var(--card);border:1px solid var(--line)}
 .btn.danger{background:none;color:var(--short);border:1px solid var(--line)}
 .note{font-size:13px;color:var(--mute);margin:14px 2px 0}
@@ -102,7 +102,7 @@ pre{margin:0 0 14px;background:var(--field);border:1px solid var(--line);border-
 .needname #counter{border-color:var(--short);box-shadow:0 0 0 3px var(--short-bg)}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,input,label{touch-action:manipulation}
-.fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--gold);color:#232323;box-shadow:0 6px 18px rgba(0,0,0,.28);display:grid;place-items:center;z-index:5}
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--gold);color:var(--on-gold);box-shadow:0 6px 18px rgba(0,0,0,.28);display:grid;place-items:center;z-index:5}
 .fab svg{width:28px;height:28px}
 main{padding-bottom:96px}
 #calc{width:min(380px,calc(100% - 24px))}
@@ -112,17 +112,36 @@ main{padding-bottom:96px}
 .keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px}
 .keys button{min-height:58px;border-radius:14px;border:1px solid var(--line);background:var(--field);font-size:22px;font-weight:600}
 .keys .op{background:var(--card);color:var(--gold-d);font-size:24px}
-.keys .eq{background:var(--gold);color:#232323;border-color:var(--gold)}
+.keys .eq{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
 .keys .fn{color:var(--short);font-size:18px}
 .keys .zero{grid-column:span 2}
 .cuse{display:block;width:calc(100% - 24px);margin:0 12px 12px}
+.bl{display:flex;align-items:center;gap:10px}
+#logo{width:42px;height:42px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}
+.hb{display:flex;gap:6px}
+.hist{display:grid;gap:8px}
+.hrow{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--field);padding:10px 12px}
+.hrow.cur{outline:2px solid var(--gold)}
+.htop{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.hsub{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:2px}
+.neg{color:var(--short)}.pos{color:var(--over)}
+.hsum{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--field)}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.sw button{width:44px;height:44px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.sw input{width:44px;height:44px;border:0;padding:0;background:none}
+.lg{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.lg img{width:56px;height:56px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--line)}
+.lg .btn{min-height:44px;font-size:14px}
+h1{white-space:nowrap}
+@media(max-width:420px){h1{font-size:26px}.gear{padding:0 9px;font-size:13px}#logo{width:36px;height:36px}.bl{gap:8px}}
 @media(min-width:900px){h1{font-size:40px}}
 </style>
 </head>
 <body>
 <header>
  <div class="wrap">
-  <div class="brand"><h1>Cash <span>Count</span></h1><button class="gear" id="openSet" type="button">Settings</button></div>
+  <div class="brand"><div class="bl"><img id="logo" alt="" hidden><h1>Cash <span>Count</span></h1></div><div class="hb"><button class="gear" id="openHist" type="button">History</button><button class="gear" id="openSet" type="button">Settings</button></div></div>
   <div class="tabs" role="tablist" id="tabs">
    <button role="tab" id="tab-v1" data-v="v1" aria-selected="true">BK Brennero</button>
    <button role="tab" id="tab-v2" data-v="v2" aria-selected="false">Bar</button>
@@ -147,6 +166,8 @@ main{padding-bottom:96px}
   <div class="sum">
    <div class="row"><label for="fund">Opening fund (€)</label><input class="t" id="fund" type="number" inputmode="decimal" step="0.01" min="0"></div>
    <div class="row"><label for="sales">Cash sales from till (€)</label><input class="t" id="sales" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0"></div>
+   <div class="row"><label for="card">Card payments / POS (€)</label><input class="t" id="card" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0"></div>
+   <div class="row"><span>Total sales (cash + card)</span><b id="totalSales">0,00 €</b></div>
    <div class="row"><span>Expected cash</span><b id="expected">0,00 €</b></div>
    <div class="row"><span>Physical counted</span><b id="physical">0,00 €</b></div>
   </div>
@@ -212,6 +233,11 @@ main{padding-bottom:96px}
  </div>
 </dialog>
 
+<dialog id="hist">
+ <div class="dh"><h3>History</h3><button type="button" data-close aria-label="Close">×</button></div>
+ <div class="db" id="histBody"></div>
+</dialog>
+
 <dialog id="set">
  <div class="dh"><h3>Settings</h3><button type="button" data-close aria-label="Close">×</button></div>
  <div class="db set">
@@ -219,6 +245,10 @@ main{padding-bottom:96px}
   <label><span class="lab">Till 1 default opening fund (€)</span><input class="t" id="f1" type="number" inputmode="decimal" step="0.01" min="0"></label>
   <label><span class="lab">Till 2 name</span><input class="t" id="n2"></label>
   <label><span class="lab">Till 2 default opening fund (€)</span><input class="t" id="f2" type="number" inputmode="decimal" step="0.01" min="0"></label>
+  <p class="lab">Logo (shows at the top and on the PDF)</p>
+  <div class="lg"><img id="lgPrev" alt="Logo preview" hidden><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">Choose logo<input type="file" id="lgFile" accept="image/*" hidden></label><button class="btn ghost" id="lgDel" type="button" hidden>Remove</button></div>
+  <p class="lab">Colour</p>
+  <div class="sw" id="sw"></div>
   <label class="chk"><input type="checkbox" id="rnd"><span>Round coins to €5 (pondo cassa rule: €3+ rounds up, less rounds down)</span></label>
   <button class="btn main" id="saveSet" type="button" style="width:100%">Save</button>
  </div>
@@ -244,7 +274,7 @@ let date = ymd(new Date());
 let venue = 'v1';
 const col = null; // this version keeps data on the device only
 
-const blankTill = v => ({ fund: null, sales: null, counts: {} });
+const blankTill = v => ({ fund: null, sales: null, card: null, counts: {} });
 function day(d = date) { return store.days[d] || { counter:'', v1: blankTill(), v2: blankTill(), t: 0 }; }
 function till(v = venue, d = date) { return day(d)[v] || blankTill(); }
 function fundOf(t, v) { return t.fund == null ? store.settings.funds[v] : t.fund; }
@@ -299,6 +329,9 @@ function render() {
   $('lockArea').querySelectorAll('input, button').forEach(el => el.disabled = locked);
   fill($('fund'), (fundOf(t, venue)/100).toFixed(2));
   fill($('sales'), t.sales == null ? '' : (t.sales/100).toFixed(2));
+  fill($('card'), t.card == null ? '' : (t.card/100).toFixed(2));
+  $('totalSales').textContent = eur((t.sales || 0) + (t.card || 0));
+  applyTheme();
   DEN.forEach(c => {
     const n = t.counts[c] || 0;
     fill($('c'+c), n ? n : '');
@@ -327,6 +360,7 @@ $('pick').addEventListener('change', e => { if (e.target.value) { date = e.targe
 $('counter').addEventListener('input', e => edit(d => d.counter = e.target.value));
 $('fund').addEventListener('input', e => edit(d => { d[venue] = d[venue] || blankTill(); d[venue].fund = e.target.value === '' ? null : toCents(e.target.value); }));
 $('sales').addEventListener('input', e => edit(d => { d[venue] = d[venue] || blankTill(); d[venue].sales = e.target.value === '' ? null : toCents(e.target.value); }));
+$('card').addEventListener('input', e => edit(d => { d[venue] = d[venue] || blankTill(); d[venue].card = e.target.value === '' ? null : toCents(e.target.value); }));
 $('dens').addEventListener('input', e => {
   const c = +e.target.id.slice(1); if (!c) return;
   const n = Math.max(0, Math.floor(+e.target.value || 0));
@@ -339,7 +373,7 @@ $('dens').addEventListener('click', e => {
   edit(d => { d[venue] = d[venue] || blankTill(); if (n) d[venue].counts[c] = n; else delete d[venue].counts[c]; });
   render();
 });
-['fund','sales','counter'].forEach(id => $(id).addEventListener('input', render));
+['fund','sales','card','counter'].forEach(id => $(id).addEventListener('input', render));
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 // ---------- receipt ----------
@@ -347,19 +381,19 @@ const pad = (l, r, w = 32) => l + ' '.repeat(Math.max(1, w - l.length - r.length
 function receipt() {
   const dd = day(), dt = parseYmd(date), now = new Date();
   const when = dt.toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short', year:'numeric'}) + ' · printed ' + now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  let out = [], exAll = 0, phAll = 0;
+  let out = [], exAll = 0, phAll = 0, cardAll = 0, cashAll = 0;
   const diffLine = df => df < 0 ? 'DIFFERENCE: SHORT ' + eur(-df) : df > 0 ? 'DIFFERENCE: OVER ' + eur(df) : 'DIFFERENCE: EVEN 0,00 €';
   ['v1','v2'].forEach(v => {
     const t = till(v), ex = expectedOf(t, v), ph = physicalOf(t);
-    exAll += ex; phAll += ph;
+    exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += t.sales || 0;
     out.push(store.settings.names[v].toUpperCase() + ' - CASH-UP', when, pad('Counted by', dd.counter || '-'), '-'.repeat(32),
-      pad('Opening fund', eur(fundOf(t, v))), pad('Cash sales', eur(t.sales || 0)), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
+      pad('Opening fund', eur(fundOf(t, v))), pad('Cash sales', eur(t.sales || 0)), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur((t.sales || 0) + (t.card || 0))), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
     const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
     out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
     if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
     out.push(pad('Physical counted', eur(ph)), diffLine(ph - ex), '', '='.repeat(32), '');
   });
-  out.push('TOTAL BOTH TILLS', pad('Expected both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '', 'Manager signature: ______________');
+  out.push('TOTAL BOTH TILLS', pad('Card / POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll)), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '', 'Manager signature: ______________');
   return out.join('\n');
 }
 const isRound = l => l.startsWith('Coins counted as');
@@ -381,6 +415,7 @@ function makePdf() {
     doc.setFont('courier', 'normal'); doc.setFontSize(8.5);
     const lines = $('rcText').textContent.replace(/·/g,'-').replace(/−/g,'-').split('\n');
     let y = 8;
+    if (store.settings.logo) { try { doc.addImage(store.settings.logo, 'PNG', 28, 4, 24, 24); y = 33; } catch(e) {} }
     lines.forEach(l => { if (y > 290) { doc.addPage([80, 297]); y = 8; } doc.setTextColor(isRound(l) ? 200 : 0, isRound(l) ? 30 : 0, isRound(l) ? 30 : 0); doc.setFont('courier', isRound(l) ? 'bold' : 'normal'); doc.text(l, 4, y); y += 3.6; });
     return doc.output('blob');
 }
@@ -401,7 +436,7 @@ $('sharePdf').onclick = async () => {
 };
 
 // ---------- clear ----------
-$('openClr').onclick = () => { $('clrText').textContent = 'This empties the counts, cash sales and opening fund of ' + store.settings.names[venue] + ' for ' + $('dLabel').textContent + '. The other till stays as it is.'; $('clr').showModal(); };
+$('openClr').onclick = () => { $('clrText').textContent = 'This empties the counts, sales, card total and opening fund of ' + store.settings.names[venue] + ' for ' + $('dLabel').textContent + '. The other till stays as it is.'; $('clr').showModal(); };
 $('doClr').onclick = () => { edit(d => { d[venue] = blankTill(); }); $('clr').close(); render(); };
 
 // ---------- settings ----------
@@ -410,6 +445,8 @@ $('openSet').onclick = () => {
   $('n1').value = s.names.v1; $('n2').value = s.names.v2;
   $('f1').value = (s.funds.v1/100).toFixed(2); $('f2').value = (s.funds.v2/100).toFixed(2);
   $('rnd').checked = s.roundCoins !== false;
+  draft = { logo: s.logo || '', accent: s.accent || ACCENTS[0] };
+  paintDraft();
   $('set').showModal();
 };
 $('saveSet').onclick = () => {
@@ -417,11 +454,77 @@ $('saveSet').onclick = () => {
   s.names = { v1: $('n1').value.trim() || 'Till 1', v2: $('n2').value.trim() || 'Till 2' };
   s.funds = { v1: toCents($('f1').value), v2: toCents($('f2').value) };
   s.roundCoins = $('rnd').checked;
+  s.logo = draft.logo; s.accent = draft.accent;
   s.t = Date.now();
   saveLocal();
   if (col) push('settings', s);
   $('set').close(); render();
 };
+
+// ---------- logo + colour ----------
+const ACCENTS = ['#e9c47f', '#d9372b', '#f29c1f', '#2e9e5b', '#2f6fde', '#8b5a2b', '#232323'];
+let draft = { logo: '', accent: ACCENTS[0] };
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function applyTheme() {
+  const a = /^#[0-9a-f]{6}$/i.test(store.settings.accent || '') ? store.settings.accent : ACCENTS[0];
+  const [r, g, b] = hexRgb(a);
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const dark = '#' + [r, g, b].map(x => Math.round(x * 0.62).toString(16).padStart(2, '0')).join('');
+  const st = document.documentElement.style;
+  st.setProperty('--gold', a);
+  st.setProperty('--gold-d', lum > 0.5 ? `light-dark(${dark}, ${a})` : `light-dark(${a}, ${lum < 0.2 ? '#e8e3d8' : a})`);
+  st.setProperty('--on-gold', lum > 0.55 ? '#232323' : '#ffffff');
+  const lg = store.settings.logo;
+  $('logo').hidden = !lg;
+  if (lg && $('logo').src !== lg) $('logo').src = lg;
+}
+function paintDraft() {
+  $('lgPrev').hidden = $('lgDel').hidden = !draft.logo;
+  if (draft.logo) $('lgPrev').src = draft.logo;
+  $('sw').innerHTML = ACCENTS.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${c === draft.accent}"></button>`).join('')
+    + `<input type="color" id="swPick" value="${draft.accent}" aria-label="Own colour" title="Own colour">`;
+}
+$('sw').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) { draft.accent = b.dataset.c; paintDraft(); } });
+$('sw').addEventListener('input', e => { if (e.target.id === 'swPick') { draft.accent = e.target.value; $('sw').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); } });
+$('lgDel').onclick = () => { draft.logo = ''; paintDraft(); };
+$('lgFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 256 / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    draft.logo = cv.toDataURL('image/png');
+    URL.revokeObjectURL(url); paintDraft();
+  };
+  img.src = url; e.target.value = '';
+});
+
+// ---------- history ----------
+function hasData(d) {
+  const x = store.days[d]; if (!x) return false;
+  return (x.counter || '').trim() || ['v1', 'v2'].some(v => { const t = x[v]; return t && (t.sales != null || t.card != null || t.fund != null || Object.keys(t.counts || {}).length); });
+}
+const signed = c => (c > 0 ? '+' : c < 0 ? '−' : '') + eur(Math.abs(c));
+const cls = c => c < 0 ? 'neg' : c > 0 ? 'pos' : '';
+$('openHist').onclick = () => {
+  const days = Object.keys(store.days).filter(hasData).sort().reverse();
+  let tot = 0, shortDays = 0;
+  const rows = days.map(d => {
+    const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v); return { v, df, sales: (t.sales || 0) + (t.card || 0) }; });
+    const df = parts[0].df + parts[1].df; tot += df; if (df < 0) shortDays++;
+    const dl = parseYmd(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    return `<button type="button" class="hrow${d === date ? ' cur' : ''}" data-d="${d}">
+      <div class="htop"><span>${dl}</span><span class="${cls(df)}">${signed(df)}</span></div>
+      <div class="hsub"><span>${esc(day(d).counter || 'no name')}</span>${parts.map(p => `<span>${esc(store.settings.names[p.v])}: <b class="${cls(p.df)}">${signed(p.df)}</b></span>`).join('')}<span>Sales ${eur(parts[0].sales + parts[1].sales)}</span></div></button>`;
+  });
+  $('histBody').innerHTML = days.length
+    ? `<div class="hsum"><span>${days.length} day${days.length > 1 ? 's' : ''} · ${shortDays} short</span><b class="${cls(tot)}">${signed(tot)}</b></div><div class="hist">${rows.join('')}</div>`
+    : '<p>No days saved yet. Counts you enter show up here.</p>';
+  $('hist').showModal();
+};
+$('histBody').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { date = b.dataset.d; $('hist').close(); render(); window.scrollTo(0, 0); } });
 
 render();
 
