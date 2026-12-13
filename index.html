@@ -120,7 +120,10 @@ main{padding-bottom:96px}
 #logo{width:42px;height:42px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}
 .hb{display:flex;gap:6px}
 .hist{display:grid;gap:8px}
-.hrow{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--field);padding:10px 12px}
+.hrow{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:14px;background:var(--field);overflow:hidden}
+.hopen{flex:1;min-width:0;display:block;text-align:left;border:0;background:none;padding:10px 12px}
+.hdel{flex:none;width:64px;border:0;border-left:1px solid var(--line);background:none;color:var(--short);font-size:13px;font-weight:700;padding:0 6px}
+.hdel.sure{width:96px;background:var(--short-bg)}
 .hrow.cur{outline:2px solid var(--gold)}
 .htop{display:flex;justify-content:space-between;gap:8px;font-weight:700}
 .hsub{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:2px}
@@ -516,16 +519,29 @@ $('openHist').onclick = () => {
     const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v); return { v, df, sales: (t.sales || 0) + (t.card || 0) }; });
     const df = parts[0].df + parts[1].df; tot += df; if (df < 0) shortDays++;
     const dl = parseYmd(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    return `<button type="button" class="hrow${d === date ? ' cur' : ''}" data-d="${d}">
+    return `<div class="hrow${d === date ? ' cur' : ''}"><button type="button" class="hopen" data-d="${d}">
       <div class="htop"><span>${dl}</span><span class="${cls(df)}">${signed(df)}</span></div>
-      <div class="hsub"><span>${esc(day(d).counter || 'no name')}</span>${parts.map(p => `<span>${esc(store.settings.names[p.v])}: <b class="${cls(p.df)}">${signed(p.df)}</b></span>`).join('')}<span>Sales ${eur(parts[0].sales + parts[1].sales)}</span></div></button>`;
+      <div class="hsub"><span>${esc(day(d).counter || 'no name')}</span>${parts.map(p => `<span>${esc(store.settings.names[p.v])}: <b class="${cls(p.df)}">${signed(p.df)}</b></span>`).join('')}<span>Sales ${eur(parts[0].sales + parts[1].sales)}</span></div></button><button type="button" class="hdel" data-del="${d}" aria-label="Delete ${dl}">Delete</button></div>`;
   });
   $('histBody').innerHTML = days.length
     ? `<div class="hsum"><span>${days.length} day${days.length > 1 ? 's' : ''} · ${shortDays} short</span><b class="${cls(tot)}">${signed(tot)}</b></div><div class="hist">${rows.join('')}</div>`
     : '<p>No days saved yet. Counts you enter show up here.</p>';
   $('hist').showModal();
 };
-$('histBody').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { date = b.dataset.d; $('hist').close(); render(); window.scrollTo(0, 0); } });
+$('histBody').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    if (!del.classList.contains('sure')) {
+      $('histBody').querySelectorAll('.hdel.sure').forEach(x => { x.classList.remove('sure'); x.textContent = 'Delete'; });
+      del.classList.add('sure'); del.textContent = 'Tap again to delete'; return;
+    }
+    const d = del.dataset.del;
+    store.days[d] = { counter: '', v1: blankTill(), v2: blankTill(), t: Date.now() };
+    saveLocal();
+    if (col) push('d' + d, store.days[d]);
+    render(); $('openHist').click(); return;
+  }
+  const b = e.target.closest('[data-d]'); if (b) { date = b.dataset.d; $('hist').close(); render(); window.scrollTo(0, 0); } });
 
 render();
 
@@ -628,7 +644,7 @@ setSync('Saved on this device');
     } catch (e) { /* refused (e.g. battery saver): screen follows the phone setting */ }
   }
   document.addEventListener('visibilitychange', wake);
-  ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, wake, { passive: true }));
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(t => document.addEventListener(t, wake, { passive: true }));
   wake();
 }
 // no pinch zoom on iPhone (Safari ignores user-scalable=no)
