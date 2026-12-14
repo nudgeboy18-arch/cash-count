@@ -98,6 +98,14 @@ pre .rd{color:var(--short);font-weight:700}
 #rcPhotos p{margin:10px 0 0;font-weight:700}
 #rc .btn:disabled{opacity:.35}
 #rcMsg.warn{color:var(--short);font-weight:700}
+#openCoins{width:100%;margin-top:4px}
+#coinsDlg{overflow:auto;height:calc(100% - 24px)}
+#coinsDlg .dh{position:sticky;top:0;background:var(--card);z-index:2}
+#coinsDlg .dh div{display:flex;gap:4px;align-items:center}
+#coinsDlg .dh .ccalc{font-size:15px;font-weight:700;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.cfoot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom));z-index:2}
+.cfoot .sub{padding:0 0 10px;font-size:18px}
+.cfoot .btn{width:100%}
 .btn.danger{background:none;color:var(--short);border:1px solid var(--line)}
 .note{font-size:13px;color:var(--mute);margin:14px 2px 0}
 .sync{font-size:13px;color:#a29d93;margin:8px 0 0;min-height:20px}
@@ -204,6 +212,12 @@ h1{white-space:nowrap}
 
  <div class="card">
   <h2>Bills &amp; coins</h2>
+  <div class="sub" style="padding-top:0"><span>Total counted</span><span id="physical2">0,00 €</span></div>
+  <button class="btn main" id="openCoins" type="button">💶 Count bills &amp; coins</button>
+ </div>
+ <dialog id="coinsDlg">
+  <div class="dh"><h3>Bills &amp; coins</h3><div><button type="button" class="ccalc" id="coinsCalc">Calculator</button><button type="button" data-close aria-label="Close">×</button></div></div>
+  <div class="db">
   <p class="hint">Type how many of each, or tap − / +.</p>
   <div id="dens"></div>
   <div class="subs">
@@ -212,8 +226,9 @@ h1{white-space:nowrap}
    <div class="round" id="roundRow"><span>Coins counted as</span><span id="coinsR">0,00 €</span></div>
    <small id="roundNote">Pondo cassa rule: coins go to the nearest €5. €3 or more over a €5 step rounds up (18 → 20, 3 → 5), less rounds down (17 → 15, 2 → 0).</small>
   </div>
-  <div class="sub"><span>Total counted</span><span id="physical2">0,00 €</span></div>
- </div>
+  </div>
+  <div class="cfoot"><div class="sub"><span>Total counted</span><span id="physical3">0,00 €</span></div><button class="btn main" type="button" data-close>Done</button></div>
+ </dialog>
 
  <div class="actions">
   <button class="btn main" id="openRc" type="button">Combined receipt (both tills)</button>
@@ -416,7 +431,7 @@ function render() {
   const ex = expectedOf(t, venue), ph = physicalOf(t), df = ph - ex;
   $('expected').textContent = eur(ex);
   $('physical').textContent = eur(ph);
-  $('physical2').textContent = eur(ph);
+  $('physical2').textContent = $('physical3').textContent = eur(ph);
   $('billsT').textContent = eur(billsOf(t));
   $('coinsT').textContent = eur(coinsOf(t));
   $('coinsR').textContent = eur(coinsCounted(t));
@@ -461,6 +476,8 @@ $('cam').addEventListener('change', async e => {
   catch(err) { alert('Could not read that photo. Try again.'); }
 });
 $('delPhoto').onclick = async () => { await pset(pkey(), null); edit(d => { d[venue] = d[venue] || blankTill(); delete d[venue].photo; }); render(); };
+$('openCoins').onclick = () => $('coinsDlg').showModal();
+$('coinsCalc').onclick = () => $('openCalc').click();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 // ---------- receipt ----------
