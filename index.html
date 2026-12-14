@@ -156,8 +156,8 @@ h1{white-space:nowrap}
 <main class="wrap">
  <div class="card">
   <p class="lab"><label for="counter">Counted by (name)</label></p>
-  <div class="nm"><button class="nav" id="nPrev" type="button" aria-label="Previous name">‹</button><input class="t" id="counter" autocomplete="name" placeholder="Your name"><button class="nav" id="nNext" type="button" aria-label="Next name">›</button></div>
-  <p id="lockMsg">Type your name first to start counting.</p>
+  <div class="nm"><button class="nav" id="nPrev" type="button" aria-label="Previous name">‹</button><input class="t" id="counter" readonly placeholder="Pick your name ‹ ›" aria-label="Counted by"><button class="nav" id="nNext" type="button" aria-label="Next name">›</button></div>
+  <p id="lockMsg">Pick your name with the ‹ › arrows to start counting.</p>
  </div>
  <div class="card date">
   <button class="nav" id="prev" type="button" aria-label="Previous day">‹</button>
@@ -282,6 +282,8 @@ let venue = 'v1';
 const col = null; // this version keeps data on the device only
 
 const blankTill = v => ({ fund: null, sales: null, card: null, counts: {} });
+// who is counting now: empty each time the page opens, so everyone must pick their name
+let who = '';
 function day(d = date) { return store.days[d] || { counter:'', v1: blankTill(), v2: blankTill(), t: 0 }; }
 function till(v = venue, d = date) { return day(d)[v] || blankTill(); }
 function fundOf(t, v) { return t.fund == null ? store.settings.funds[v] : t.fund; }
@@ -301,6 +303,7 @@ function edit(fn) {
   const d = date;
   const cur = JSON.parse(JSON.stringify(day(d)));
   fn(cur);
+  if (who) cur.counter = who;
   cur.t = Date.now();
   store.days[d] = cur;
   saveLocal();
@@ -328,9 +331,9 @@ function render() {
   const diffDays = Math.round((dt - parseYmd(today)) / 864e5);
   $('dSub').textContent = diffDays === 0 ? 'today' : diffDays === -1 ? 'yesterday' : diffDays === 1 ? 'tomorrow' : diffDays < 0 ? (-diffDays)+' days ago' : 'in '+diffDays+' days';
   $('pick').value = date;
-  fill($('counter'), dd.counter || '');
+  $('counter').value = who;
   // nothing can be counted until the person counting types their name
-  const locked = !(dd.counter || '').trim();
+  const locked = !who;
   document.body.classList.toggle('needname', locked);
   $('lockArea').classList.toggle('locked', locked);
   $('lockArea').querySelectorAll('input, button').forEach(el => el.disabled = locked);
@@ -364,7 +367,6 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button[da
 $('prev').onclick = () => { const d = parseYmd(date); d.setDate(d.getDate()-1); date = ymd(d); render(); };
 $('next').onclick = () => { const d = parseYmd(date); d.setDate(d.getDate()+1); date = ymd(d); render(); };
 $('pick').addEventListener('change', e => { if (e.target.value) { date = e.target.value; render(); } });
-$('counter').addEventListener('input', e => edit(d => d.counter = e.target.value));
 $('fund').addEventListener('input', e => edit(d => { d[venue] = d[venue] || blankTill(); d[venue].fund = e.target.value === '' ? null : toCents(e.target.value); }));
 $('sales').addEventListener('input', e => edit(d => { d[venue] = d[venue] || blankTill(); d[venue].sales = e.target.value === '' ? null : toCents(e.target.value); }));
 $('card').addEventListener('input', e => edit(d => { d[venue] = d[venue] || blankTill(); d[venue].card = e.target.value === '' ? null : toCents(e.target.value); }));
@@ -398,7 +400,7 @@ function receipt() {
   ['v1','v2'].forEach(v => {
     const t = till(v), ex = expectedOf(t, v), ph = physicalOf(t);
     exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += t.sales || 0;
-    out.push(store.settings.names[v].toUpperCase() + ' - CASH-UP', when, pad('Counted by', dd.counter || '-'), '-'.repeat(32),
+    out.push(store.settings.names[v].toUpperCase() + ' - CASH-UP', when, pad('Counted by', dd.counter || who || '-'), '-'.repeat(32),
       pad('Opening fund', eur(fundOf(t, v))), pad('Cash sales', eur(t.sales || 0)), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur((t.sales || 0) + (t.card || 0))), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
     const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
     out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
@@ -557,11 +559,11 @@ $('histBody').addEventListener('click', e => {
 const STAFF = ['Mario', 'Danica', 'Azizul', 'Jubayer'];
 const staffList = () => Array.isArray(store.settings.staff) && store.settings.staff.length ? store.settings.staff : STAFF;
 function stepName(dir) {
-  const list = staffList(), cur = $('counter').value.trim().toLowerCase();
+  const list = staffList(), cur = who.toLowerCase();
   const i = list.findIndex(n => n.toLowerCase() === cur);
   const j = i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
-  $('counter').value = list[j];
-  $('counter').dispatchEvent(new Event('input', { bubbles: true }));
+  who = list[j];
+  render();
 }
 $('nPrev').onclick = () => stepName(-1);
 $('nNext').onclick = () => stepName(1);
