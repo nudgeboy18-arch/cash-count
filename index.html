@@ -411,21 +411,35 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.close
 // ---------- receipt ----------
 const pad = (l, r, w = 32) => l + ' '.repeat(Math.max(1, w - l.length - r.length)) + r;
 function receipt() {
-  const dd = day(), dt = parseYmd(date), now = new Date(), sh = shiftName(shift).toUpperCase();
+  const dt = parseYmd(date), now = new Date();
   const when = dt.toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short', year:'numeric'}) + ' · printed ' + now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  let out = [], exAll = 0, phAll = 0, cardAll = 0, cashAll = 0;
   const diffLine = df => df < 0 ? 'DIFFERENCE: SHORT ' + eur(-df) : df > 0 ? 'DIFFERENCE: OVER ' + eur(df) : 'DIFFERENCE: EVEN 0,00 €';
-  ['v1','v2'].forEach(v => {
-    const t = till(v), ex = expectedOf(t, v), ph = physicalOf(t);
-    exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += t.sales || 0;
-    out.push(store.settings.names[v].toUpperCase() + ' - ' + sh + ' CASH-UP', when, pad('Counted by', dd.counter || who || '-'), '-'.repeat(32),
-      pad('Opening fund', eur(fundOf(t, v))), ...(shift === 'am' ? [] : [pad('Cash sales', eur(t.sales || 0)), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur((t.sales || 0) + (t.card || 0)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
-    const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
-    out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
-    if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
-    out.push(pad('Physical counted', eur(ph)), diffLine(ph - ex), '', '='.repeat(32), '');
-  });
-  out.push('TOTAL BOTH TILLS', ...(shift === 'am' ? [] : [pad('Card / POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '', 'Manager signature: ______________');
+  // one shift: both tills plus their total
+  const part = s => {
+    const k = keyOf(date, s), am = s === 'am', sh = shiftName(s).toUpperCase(), dd = day(k);
+    const name = dd.counter || (s === shift ? who : '') || '-';
+    let out = [], exAll = 0, phAll = 0, cardAll = 0, cashAll = 0;
+    ['v1','v2'].forEach(v => {
+      const t = till(v, k), ex = expectedOf(t, v, am), ph = physicalOf(t);
+      exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += t.sales || 0;
+      out.push(store.settings.names[v].toUpperCase() + ' - ' + sh + ' CASH-UP', when, pad('Counted by', name), '-'.repeat(32),
+        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [pad('Cash sales', eur(t.sales || 0)), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur((t.sales || 0) + (t.card || 0)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
+      const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
+      out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
+      if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
+      out.push(pad('Physical counted', eur(ph)), diffLine(ph - ex), '', '='.repeat(32), '');
+    });
+    out.push(sh + ' - BOTH TILLS', ...(am ? [] : [pad('Card / POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '');
+    return out;
+  };
+  let out = [];
+  // the afternoon receipt carries the morning count too
+  if (shift === 'pm') {
+    out.push('*** MORNING COUNT ***', '');
+    out.push(...(hasData(keyOf(date, 'am')) ? part('am') : ['(no morning count saved)', '']));
+    out.push('#'.repeat(32), '', '*** AFTERNOON COUNT ***', '');
+  }
+  out.push(...part(shift), 'Manager signature: ______________');
   return out.join('\n');
 }
 const isRound = l => l.startsWith('Coins counted as');
