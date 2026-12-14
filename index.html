@@ -91,6 +91,11 @@ pre .rd{color:var(--short);font-weight:700}
 .btn{min-height:50px;border-radius:14px;border:0;font-weight:700;font-size:16px;padding:0 16px}
 .btn.main{background:var(--gold);color:var(--on-gold)}
 .btn.ghost{background:var(--card);border:1px solid var(--line)}
+.photoBox{margin-top:10px}
+.photoBox .btn{width:100%}
+.photoBox img,#rcPhotos img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:12px;border:1px solid var(--line);margin:8px 0;background:#000}
+.photoBox .pbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#rcPhotos p{margin:10px 0 0;font-weight:700}
 .btn.danger{background:none;color:var(--short);border:1px solid var(--line)}
 .note{font-size:13px;color:var(--mute);margin:14px 2px 0}
 .sync{font-size:13px;color:#a29d93;margin:8px 0 0;min-height:20px}
@@ -183,6 +188,11 @@ h1{white-space:nowrap}
    <p class="amnote">Morning: count the opening fund only (fondo cassa). Sales and POS are for the afternoon count.</p>
    <div class="row pmOnly"><label for="sales">Cash sales from till (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="row pmOnly"><label for="card">Card payments / POS (€)</label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
+   <div class="pmOnly photoBox">
+    <button class="btn ghost" id="camBtn" type="button">📷 Photo of cashier report</button>
+    <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+    <div id="photoWrap" hidden><img id="photo" alt="Photo of the cashier report"><div class="pbtns"><button class="btn ghost" id="camAgain" type="button">📷 Take again</button><button class="btn danger" id="delPhoto" type="button">Remove photo</button></div></div>
+   </div>
    <div class="row pmOnly"><span>Total sales (cash + card)</span><b id="totalSales">0,00 €</b></div>
    <div class="row"><span>Expected cash</span><b id="expected">0,00 €</b></div>
    <div class="row"><span>Physical counted</span><b id="physical">0,00 €</b></div>
@@ -232,6 +242,7 @@ h1{white-space:nowrap}
  <div class="dh"><h3>Combined receipt</h3><button type="button" data-close aria-label="Close">×</button></div>
  <div class="db">
   <pre id="rcText"></pre>
+  <div id="rcPhotos"></div>
   <div class="grid2">
    <button class="btn main" id="savePdf" type="button">Save PDF</button>
    <button class="btn main" id="sharePdf" type="button" hidden>Share PDF (WhatsApp)</button>
@@ -328,6 +339,39 @@ let pending = Promise.resolve();
 function push(id, data) {
   pending = pending.then(() => col.doc(id).set(data)).then(() => setSync('Saved to your account')).catch(() => setSync('Saved on this device only'));
 }
+// ---------- cashier report photos (afternoon), kept in IndexedDB so they don't fill localStorage ----------
+const PDB = new Promise(res => { try { const r = indexedDB.open('cashcount-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch(e) { res(null); } });
+const photos = {};
+const pkey = (v = venue, k = keyOf()) => k + '|' + v;
+async function pget(k) {
+  if (k in photos) return photos[k];
+  const db = await PDB; if (!db) return null;
+  return new Promise(r => { try { const q = db.transaction('p').objectStore('p').get(k); q.onsuccess = () => r(photos[k] = q.result || null); q.onerror = () => r(null); } catch(e) { r(null); } });
+}
+async function pset(k, v) {
+  photos[k] = v;
+  const db = await PDB; if (!db) return;
+  return new Promise(r => { try { const tx = db.transaction('p', 'readwrite'); v ? tx.objectStore('p').put(v, k) : tx.objectStore('p').delete(k); tx.oncomplete = tx.onerror = () => r(); } catch(e) { r(); } });
+}
+function showPhoto() {
+  const k = pkey();
+  pget(k).then(p => { if (pkey() !== k) return; $('photoWrap').hidden = !p; $('camBtn').hidden = !!p; if (p) $('photo').src = p.d; });
+}
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(u);
+      res({ d: cv.toDataURL('image/jpeg', 0.72), w, h });
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(); };
+    img.src = u;
+  });
+}
 function setSync(t) { $('sync').textContent = t; }
 
 // ---------- build denomination rows ----------
@@ -359,6 +403,7 @@ function render() {
   fill($('card'), t.card == null ? '' : (t.card/100).toFixed(2));
   $('totalSales').textContent = eur((t.sales || 0) + (t.card || 0));
   applyTheme();
+  showPhoto();
   DEN.forEach(c => {
     const n = t.counts[c] || 0;
     fill($('c'+c), n ? n : '');
@@ -406,6 +451,13 @@ document.addEventListener('input', e => {
   if (v !== el.value) el.value = v;
 }, true);
 ['fund','sales','card','counter'].forEach(id => $(id).addEventListener('input', render));
+$('camBtn').onclick = $('camAgain').onclick = () => $('cam').click();
+$('cam').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const p = await shrink(f); await pset(pkey(), p); edit(d => { d[venue] = d[venue] || blankTill(); d[venue].photo = true; }); render(); }
+  catch(err) { alert('Could not read that photo. Try again.'); }
+});
+$('delPhoto').onclick = async () => { await pset(pkey(), null); edit(d => { d[venue] = d[venue] || blankTill(); delete d[venue].photo; }); render(); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 // ---------- receipt ----------
@@ -427,7 +479,9 @@ function receipt() {
       const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
       out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
       if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
-      out.push(pad('Physical counted', eur(ph)), diffLine(ph - ex), '', '='.repeat(32), '');
+      out.push(pad('Physical counted', eur(ph)), diffLine(ph - ex));
+      if (!am) out.push(pad('Cashier report photo', photos[pkey(v, k)] ? 'yes' : 'no'));
+      out.push('', '='.repeat(32), '');
     });
     out.push(sh + ' - BOTH TILLS', ...(am ? [] : [pad('Card / POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '');
     return out;
@@ -443,7 +497,10 @@ function receipt() {
   return out.join('\n');
 }
 const isRound = l => l.startsWith('Coins counted as');
-$('openRc').onclick = () => { $('rcText').innerHTML = receipt().split('\n').map(l => isRound(l) ? '<span class="rd">' + esc(l) + '</span>' : esc(l)).join('\n'); $('rcMsg').textContent = ''; $('rc').showModal(); };
+$('openRc').onclick = async () => {
+  if (shift === 'pm') await Promise.all(['v1','v2'].map(v => pget(pkey(v))));
+  $('rcPhotos').innerHTML = shift !== 'pm' ? '' : ['v1','v2'].filter(v => photos[pkey(v)]).map(v => '<p>' + esc(store.settings.names[v]) + ' - cashier report</p><img alt="" src="' + photos[pkey(v)].d + '">').join('');
+  $('rcText').innerHTML = receipt().split('\n').map(l => isRound(l) ? '<span class="rd">' + esc(l) + '</span>' : esc(l)).join('\n'); $('rcMsg').textContent = ''; $('rc').showModal(); };
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('rcText').textContent); $('rcMsg').textContent = 'Copied. Paste it in WhatsApp.'; }
   catch(e) { const r = document.createRange(); r.selectNodeContents($('rcText')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('rcMsg').textContent = 'Text selected: copy it with your phone menu.'; }
@@ -463,6 +520,14 @@ function makePdf() {
     let y = 8;
     if (store.settings.logo) { try { doc.addImage(store.settings.logo, 'PNG', 28, 4, 24, 24); y = 33; } catch(e) {} }
     lines.forEach(l => { if (y > 290) { doc.addPage([80, 297]); y = 8; } doc.setTextColor(isRound(l) ? 200 : 0, isRound(l) ? 30 : 0, isRound(l) ? 30 : 0); doc.setFont('courier', isRound(l) ? 'bold' : 'normal'); doc.text(l, 4, y); y += 3.6; });
+    if (shift === 'pm') ['v1','v2'].forEach(v => {
+      const p = photos[pkey(v)]; if (!p) return;
+      const ih = 72 * p.h / p.w;
+      doc.addPage([80, Math.max(90, ih + 16)], 'p');
+      doc.setTextColor(0, 0, 0); doc.setFont('courier', 'bold');
+      doc.text(store.settings.names[v].toUpperCase() + ' - CASHIER REPORT', 4, 8);
+      try { doc.addImage(p.d, 'JPEG', 4, 12, 72, ih); } catch(e) {}
+    });
     return doc.output('blob');
 }
 $('savePdf').onclick = () => {
@@ -483,7 +548,7 @@ $('sharePdf').onclick = async () => {
 
 // ---------- clear ----------
 $('openClr').onclick = () => { $('clrText').textContent = 'This empties the counts, sales, card total and opening fund of ' + store.settings.names[venue] + ' for ' + $('dLabel').textContent + '. The other till stays as it is.'; $('clr').showModal(); };
-$('doClr').onclick = () => { edit(d => { d[venue] = blankTill(); }); $('clr').close(); render(); };
+$('doClr').onclick = () => { pset(pkey(), null); edit(d => { d[venue] = blankTill(); }); $('clr').close(); render(); };
 
 // ---------- settings ----------
 $('openSet').onclick = () => {
@@ -581,6 +646,7 @@ $('histBody').addEventListener('click', e => {
     }
     const d = del.dataset.del;
     store.days[d] = { counter: '', v1: blankTill(), v2: blankTill(), t: Date.now() };
+    pset(d + '|v1', null); pset(d + '|v2', null);
     saveLocal();
     if (col) push('d' + d, store.days[d]);
     render(); $('openHist').click(); return;
