@@ -40,6 +40,9 @@ main{padding:14px 16px 40px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .lab{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
 input.t{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:0 12px;font-size:16px}
+.isam .pmOnly{display:none}
+.amnote{display:none;margin:0 0 6px;color:var(--mute);font-size:14px}
+.isam .amnote{display:block}
 .shift{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .shift button{min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-size:16px;font-weight:700;color:var(--mute)}
 .shift button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
@@ -177,9 +180,10 @@ h1{white-space:nowrap}
   <h2>Cash-up for the day</h2>
   <div class="sum">
    <div class="row"><label for="fund">Opening fund (€)</label><input class="t" id="fund" type="text" inputmode="decimal" autocomplete="off" data-money></div>
-   <div class="row"><label for="sales">Cash sales from till (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
-   <div class="row"><label for="card">Card payments / POS (€)</label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
-   <div class="row"><span>Total sales (cash + card)</span><b id="totalSales">0,00 €</b></div>
+   <p class="amnote">Morning: count the opening fund only (fondo cassa). Sales and POS are for the afternoon count.</p>
+   <div class="row pmOnly"><label for="sales">Cash sales from till (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
+   <div class="row pmOnly"><label for="card">Card payments / POS (€)</label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
+   <div class="row pmOnly"><span>Total sales (cash + card)</span><b id="totalSales">0,00 €</b></div>
    <div class="row"><span>Expected cash</span><b id="expected">0,00 €</b></div>
    <div class="row"><span>Physical counted</span><b id="physical">0,00 €</b></div>
   </div>
@@ -306,7 +310,7 @@ const roundCoins = c => { const r = c % 500; return r >= 300 ? c - r + 500 : c -
 const rounding = () => store.settings.roundCoins !== false;
 const coinsCounted = t => rounding() ? roundCoins(coinsOf(t)) : coinsOf(t);
 function physicalOf(t) { return billsOf(t) + coinsCounted(t); }
-function expectedOf(t, v) { return fundOf(t, v) + (t.sales || 0); }
+function expectedOf(t, v, am = shift === 'am') { return fundOf(t, v) + (am ? 0 : (t.sales || 0)); }
 
 function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e) {} }
 const timers = {};
@@ -342,6 +346,7 @@ function render() {
   const diffDays = Math.round((dt - parseYmd(today)) / 864e5);
   $('dSub').textContent = diffDays === 0 ? 'today' : diffDays === -1 ? 'yesterday' : diffDays === 1 ? 'tomorrow' : diffDays < 0 ? (-diffDays)+' days ago' : 'in '+diffDays+' days';
   $('pick').value = date;
+  document.body.classList.toggle('isam', shift === 'am');
   $('shift').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === shift)));
   $('counter').value = who;
   // nothing can be counted until the person counting types their name
@@ -414,13 +419,13 @@ function receipt() {
     const t = till(v), ex = expectedOf(t, v), ph = physicalOf(t);
     exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += t.sales || 0;
     out.push(store.settings.names[v].toUpperCase() + ' - ' + sh + ' CASH-UP', when, pad('Counted by', dd.counter || who || '-'), '-'.repeat(32),
-      pad('Opening fund', eur(fundOf(t, v))), pad('Cash sales', eur(t.sales || 0)), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur((t.sales || 0) + (t.card || 0))), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
+      pad('Opening fund', eur(fundOf(t, v))), ...(shift === 'am' ? [] : [pad('Cash sales', eur(t.sales || 0)), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur((t.sales || 0) + (t.card || 0)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
     const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
     out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
     if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
     out.push(pad('Physical counted', eur(ph)), diffLine(ph - ex), '', '='.repeat(32), '');
   });
-  out.push('TOTAL BOTH TILLS', pad('Card / POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll)), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '', 'Manager signature: ______________');
+  out.push('TOTAL BOTH TILLS', ...(shift === 'am' ? [] : [pad('Card / POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '', 'Manager signature: ______________');
   return out.join('\n');
 }
 const isRound = l => l.startsWith('Coins counted as');
@@ -541,7 +546,7 @@ $('openHist').onclick = () => {
   const days = Object.keys(store.days).filter(hasData).sort().reverse();
   let tot = 0, shortDays = 0;
   const rows = days.map(d => {
-    const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v); return { v, df, sales: (t.sales || 0) + (t.card || 0) }; });
+    const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v, !d.endsWith('-pm')); return { v, df, sales: (t.sales || 0) + (t.card || 0) }; });
     const df = parts[0].df + parts[1].df; tot += df; if (df < 0) shortDays++;
     const dl = parseYmd(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + (d.endsWith('-pm') ? ' · 🌙 Afternoon' : ' · ☀️ Morning');
     return `<div class="hrow${d === keyOf() ? ' cur' : ''}"><button type="button" class="hopen" data-d="${d}">
