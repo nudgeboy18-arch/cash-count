@@ -96,6 +96,8 @@ pre .rd{color:var(--short);font-weight:700}
 .photoBox img,#rcPhotos img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:12px;border:1px solid var(--line);margin:8px 0;background:#000}
 .photoBox .pbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #rcPhotos p{margin:10px 0 0;font-weight:700}
+#rc .btn:disabled{opacity:.35}
+#rcMsg.warn{color:var(--short);font-weight:700}
 .btn.danger{background:none;color:var(--short);border:1px solid var(--line)}
 .note{font-size:13px;color:var(--mute);margin:14px 2px 0}
 .sync{font-size:13px;color:#a29d93;margin:8px 0 0;min-height:20px}
@@ -500,7 +502,15 @@ const isRound = l => l.startsWith('Coins counted as');
 $('openRc').onclick = async () => {
   if (shift === 'pm') await Promise.all(['v1','v2'].map(v => pget(pkey(v))));
   $('rcPhotos').innerHTML = shift !== 'pm' ? '' : ['v1','v2'].filter(v => photos[pkey(v)]).map(v => '<p>' + esc(store.settings.names[v]) + ' - cashier report</p><img alt="" src="' + photos[pkey(v)].d + '">').join('');
-  $('rcText').innerHTML = receipt().split('\n').map(l => isRound(l) ? '<span class="rd">' + esc(l) + '</span>' : esc(l)).join('\n'); $('rcMsg').textContent = ''; $('rc').showModal(); };
+  $('rcText').innerHTML = receipt().split('\n').map(l => isRound(l) ? '<span class="rd">' + esc(l) + '</span>' : esc(l)).join('\n'); $('rcMsg').textContent = ''; lockSend(); $('rc').showModal(); };
+// afternoon: nothing can be saved or sent until both tills have the cashier report photo
+function missingPhotos() { return shift !== 'pm' ? [] : ['v1','v2'].filter(v => !photos[pkey(v)]).map(v => store.settings.names[v]); }
+function lockSend() {
+  const m = missingPhotos();
+  ['savePdf','sharePdf','copy','saveTxt'].forEach(id => { const b = $(id); if (b) b.disabled = m.length > 0; });
+  $('rcMsg').classList.toggle('warn', m.length > 0);
+  if (m.length) $('rcMsg').textContent = '📷 Photo of the cashier report missing: ' + m.join(' and ') + '. Close this, open that till and tap "Photo of cashier report". Then you can save or send.';
+}
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('rcText').textContent); $('rcMsg').textContent = 'Copied. Paste it in WhatsApp.'; }
   catch(e) { const r = document.createRange(); r.selectNodeContents($('rcText')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('rcMsg').textContent = 'Text selected: copy it with your phone menu.'; }
