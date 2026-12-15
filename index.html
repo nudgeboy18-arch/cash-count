@@ -223,7 +223,7 @@ h1{white-space:nowrap}
    <div class="row"><label for="fund">Opening fund (€)</label><input class="t" id="fund" type="text" inputmode="decimal" autocomplete="off" data-money></div>
    <p class="amnote">Morning: count the opening fund only (fondo cassa). Sales and POS are for the afternoon count.</p>
    <div class="row pmOnly"><label for="sales">ALL DAY SALES (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
-   <div class="row pmOnly"><label for="card">POS (€)</label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
+   <div class="row pmOnly"><label for="card">POS (€)<small style="display:block;font-weight:400;opacity:.65;font-size:11px">from the POS machine total, not the till report</small></label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="pmOnly photoBox">
     <button class="btn ghost" id="camBtn" type="button">📷 Photo of cashier report</button>
     <input id="cam" type="file" accept="image/*" capture="environment" hidden>
