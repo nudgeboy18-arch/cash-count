@@ -222,14 +222,14 @@ h1{white-space:nowrap}
   <div class="sum">
    <div class="row"><label for="fund">Opening fund (€)</label><input class="t" id="fund" type="text" inputmode="decimal" autocomplete="off" data-money></div>
    <p class="amnote">Morning: count the opening fund only (fondo cassa). Sales and POS are for the afternoon count.</p>
-   <div class="row pmOnly"><label for="sales">Cash sales from till (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
+   <div class="row pmOnly"><label for="sales">ALL DAY SALES (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="row pmOnly"><label for="card">POS (€)</label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="pmOnly photoBox">
     <button class="btn ghost" id="camBtn" type="button">📷 Photo of cashier report</button>
     <input id="cam" type="file" accept="image/*" capture="environment" hidden>
     <div id="photoWrap" hidden><img id="photo" alt="Photo of the cashier report"><div class="pbtns"><button class="btn ghost" id="camAgain" type="button">📷 Take again</button><button class="btn danger" id="delPhoto" type="button">Remove photo</button></div></div>
    </div>
-   <div class="row pmOnly" id="cashNet"><span>Cash (Fiscale − POS)</span><b id="cashNetV">0,00 €</b></div>
+   <div class="row pmOnly" id="cashNet"><span id="cashNetL">Cash (Fiscale − POS)</span><b id="cashNetV">0,00 €</b></div>
    <div class="row pmOnly"><span>Total sales (cash + POS)</span><b id="totalSales">0,00 €</b></div>
    <div class="row"><span>Expected cash</span><b id="expected">0,00 €</b></div>
    <div class="row"><span>Physical counted</span><b id="physical">0,00 €</b></div>
@@ -376,7 +376,8 @@ const rounding = () => store.settings.roundCoins !== false;
 const coinsCounted = t => rounding() ? roundCoins(coinsOf(t)) : coinsOf(t);
 function physicalOf(t) { return billsOf(t) + coinsCounted(t); }
 // the Bar also rings every POS payment into the till, so its till total includes POS: the cash is till total minus POS
-const posInTill = v => v === 'v2';
+const posInTill = v => true; // both tills: the till total already includes POS
+const salesLab = v => v === 'v2' ? 'Fiscale' : 'All day sales';
 const cashOf = (t, v) => (t.sales || 0) - (posInTill(v) ? (t.card || 0) : 0);
 const salesOf = (t, v) => cashOf(t, v) + (t.card || 0);
 function expectedOf(t, v, am = shift === 'am') { return fundOf(t, v) + (am ? 0 : cashOf(t, v)); }
@@ -461,7 +462,8 @@ function render() {
   fill($('sales'), t.sales == null ? '' : (t.sales/100).toFixed(2));
   fill($('card'), t.card == null ? '' : (t.card/100).toFixed(2));
   $('totalSales').textContent = eur(salesOf(t, venue));
-  document.querySelector('label[for=sales]').textContent = posInTill(venue) ? 'FISCALE (€)' : 'Cash sales from till (€)';
+  document.querySelector('label[for=sales]').textContent = salesLab(venue).toUpperCase() + ' (€)';
+  $('cashNetL').textContent = 'Cash (' + salesLab(venue) + ' − POS)';
   $('cashNet').style.display = posInTill(venue) ? '' : 'none';
   $('cashNetV').textContent = eur(cashOf(t, venue));
   // takings of the day for both tills, so it's clear at once how much came in
@@ -493,7 +495,7 @@ function render() {
   // should have = opening fund + all sales (cash + POS); we have = cash counted + POS slips
   { const f = fundOf(t, venue), pos = t.card || 0;
     $('chkS').textContent = eur(f + salesOf(t, venue));
-    $('chkSD').textContent = 'Opening fund ' + eur(f) + (posInTill(venue) ? ' + Fiscale ' + eur(t.sales || 0) : ' + Cash sales ' + eur(t.sales || 0) + ' + POS ' + eur(pos));
+    $('chkSD').textContent = 'Opening fund ' + eur(f) + (posInTill(venue) ? ' + ' + salesLab(venue) + ' ' + eur(t.sales || 0) : ' + Cash sales ' + eur(t.sales || 0) + ' + POS ' + eur(pos));
     $('chkH').textContent = eur(ph + pos);
     $('chkHD').textContent = 'Cash counted ' + eur(ph) + ' + POS ' + eur(pos); }
   $('diffVal').textContent = (df > 0 ? '+' : df < 0 ? '−' : '') + eur(Math.abs(df));
@@ -555,7 +557,7 @@ function receipt() {
       const t = till(v, k), ex = expectedOf(t, v, am), ph = physicalOf(t);
       exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += cashOf(t, v);
       out.push(store.settings.names[v].toUpperCase() + ' - ' + sh + ' CASH-UP', when, pad('Counted by', name), '-'.repeat(32),
-        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [...(posInTill(v) ? [pad('Fiscale', eur(t.sales || 0))] : []), pad('Cash sales', eur(cashOf(t, v))), pad('POS', eur(t.card || 0)), pad('Total sales', eur(salesOf(t, v)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
+        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [...(posInTill(v) ? [pad(salesLab(v), eur(t.sales || 0))] : []), pad('Cash sales', eur(cashOf(t, v))), pad('POS', eur(t.card || 0)), pad('Total sales', eur(salesOf(t, v)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
       const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
       out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
       if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
