@@ -222,6 +222,7 @@ h1{white-space:nowrap}
     <input id="cam" type="file" accept="image/*" capture="environment" hidden>
     <div id="photoWrap" hidden><img id="photo" alt="Photo of the cashier report"><div class="pbtns"><button class="btn ghost" id="camAgain" type="button">📷 Take again</button><button class="btn danger" id="delPhoto" type="button">Remove photo</button></div></div>
    </div>
+   <div class="row pmOnly" id="cashNet" hidden><span>Cash (till total − POS)</span><b id="cashNetV">0,00 €</b></div>
    <div class="row pmOnly"><span>Total sales (cash + card)</span><b id="totalSales">0,00 €</b></div>
    <div class="row"><span>Expected cash</span><b id="expected">0,00 €</b></div>
    <div class="row"><span>Physical counted</span><b id="physical">0,00 €</b></div>
@@ -362,7 +363,11 @@ const roundCoins = c => { const r = c % 500; return r >= 300 ? c - r + 500 : c -
 const rounding = () => store.settings.roundCoins !== false;
 const coinsCounted = t => rounding() ? roundCoins(coinsOf(t)) : coinsOf(t);
 function physicalOf(t) { return billsOf(t) + coinsCounted(t); }
-function expectedOf(t, v, am = shift === 'am') { return fundOf(t, v) + (am ? 0 : (t.sales || 0)); }
+// the Bar also rings every POS payment into the till, so its till total includes POS: the cash is till total minus POS
+const posInTill = v => v === 'v2';
+const cashOf = (t, v) => (t.sales || 0) - (posInTill(v) ? (t.card || 0) : 0);
+const salesOf = (t, v) => cashOf(t, v) + (t.card || 0);
+function expectedOf(t, v, am = shift === 'am') { return fundOf(t, v) + (am ? 0 : cashOf(t, v)); }
 
 function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e) {} }
 const timers = {};
@@ -443,11 +448,14 @@ function render() {
   fill($('fund'), (fundOf(t, venue)/100).toFixed(2));
   fill($('sales'), t.sales == null ? '' : (t.sales/100).toFixed(2));
   fill($('card'), t.card == null ? '' : (t.card/100).toFixed(2));
-  $('totalSales').textContent = eur((t.sales || 0) + (t.card || 0));
+  $('totalSales').textContent = eur(salesOf(t, venue));
+  document.querySelector('label[for=sales]').textContent = posInTill(venue) ? 'Till total incl. POS (€)' : 'Cash sales from till (€)';
+  $('cashNet').hidden = !posInTill(venue);
+  $('cashNetV').textContent = eur(cashOf(t, venue));
   // takings of the day for both tills, so it's clear at once how much came in
   let cA = 0, pA = 0;
   ['v1','v2'].forEach((v, i) => {
-    const x = till(v), c = x.sales || 0, p = x.card || 0; cA += c; pA += p;
+    const x = till(v), c = cashOf(x, v), p = x.card || 0; cA += c; pA += p;
     $('tkN' + (i + 1)).textContent = store.settings.names[v];
     $('tkD' + (i + 1)).textContent = 'Cash ' + eur(c) + ' + POS ' + eur(p);
     $('tkT' + (i + 1)).textContent = eur(c + p);
@@ -527,9 +535,9 @@ function receipt() {
     let out = [], exAll = 0, phAll = 0, cardAll = 0, cashAll = 0;
     ['v1','v2'].forEach(v => {
       const t = till(v, k), ex = expectedOf(t, v, am), ph = physicalOf(t);
-      exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += t.sales || 0;
+      exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += cashOf(t, v);
       out.push(store.settings.names[v].toUpperCase() + ' - ' + sh + ' CASH-UP', when, pad('Counted by', name), '-'.repeat(32),
-        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [pad('Cash sales', eur(t.sales || 0)), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur((t.sales || 0) + (t.card || 0)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
+        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [...(posInTill(v) ? [pad('Till total (with POS)', eur(t.sales || 0))] : []), pad('Cash sales', eur(cashOf(t, v))), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur(salesOf(t, v)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
       const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
       out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
       if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
