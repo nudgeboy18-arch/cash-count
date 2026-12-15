@@ -216,14 +216,14 @@ h1{white-space:nowrap}
    <div class="row"><label for="fund">Opening fund (€)</label><input class="t" id="fund" type="text" inputmode="decimal" autocomplete="off" data-money></div>
    <p class="amnote">Morning: count the opening fund only (fondo cassa). Sales and POS are for the afternoon count.</p>
    <div class="row pmOnly"><label for="sales">Cash sales from till (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
-   <div class="row pmOnly"><label for="card">Card payments / POS (€)</label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
+   <div class="row pmOnly"><label for="card">POS (€)</label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="pmOnly photoBox">
     <button class="btn ghost" id="camBtn" type="button">📷 Photo of cashier report</button>
     <input id="cam" type="file" accept="image/*" capture="environment" hidden>
     <div id="photoWrap" hidden><img id="photo" alt="Photo of the cashier report"><div class="pbtns"><button class="btn ghost" id="camAgain" type="button">📷 Take again</button><button class="btn danger" id="delPhoto" type="button">Remove photo</button></div></div>
    </div>
    <div class="row pmOnly" id="cashNet" hidden><span>Cash (till total − POS)</span><b id="cashNetV">0,00 €</b></div>
-   <div class="row pmOnly"><span>Total sales (cash + card)</span><b id="totalSales">0,00 €</b></div>
+   <div class="row pmOnly"><span>Total sales (cash + POS)</span><b id="totalSales">0,00 €</b></div>
    <div class="row"><span>Expected cash</span><b id="expected">0,00 €</b></div>
    <div class="row"><span>Physical counted</span><b id="physical">0,00 €</b></div>
   </div>
@@ -537,7 +537,7 @@ function receipt() {
       const t = till(v, k), ex = expectedOf(t, v, am), ph = physicalOf(t);
       exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += cashOf(t, v);
       out.push(store.settings.names[v].toUpperCase() + ' - ' + sh + ' CASH-UP', when, pad('Counted by', name), '-'.repeat(32),
-        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [...(posInTill(v) ? [pad('Till total (with POS)', eur(t.sales || 0))] : []), pad('Cash sales', eur(cashOf(t, v))), pad('Card / POS', eur(t.card || 0)), pad('Total sales', eur(salesOf(t, v)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
+        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [...(posInTill(v) ? [pad('Till total (with POS)', eur(t.sales || 0))] : []), pad('Cash sales', eur(cashOf(t, v))), pad('POS', eur(t.card || 0)), pad('Total sales', eur(salesOf(t, v)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
       const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
       out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
       if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
@@ -545,7 +545,7 @@ function receipt() {
       if (!am && v === 'v1') out.push(pad('Cashier report photo', photos[pkey(v, k)] ? 'yes' : 'no'));
       out.push('', '='.repeat(32), '');
     });
-    out.push(sh + ' - BOTH TILLS', ...(am ? [] : [pad('Card / POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '');
+    out.push(sh + ' - BOTH TILLS', ...(am ? [] : [pad('POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '');
     return out;
   };
   let out = [];
@@ -617,7 +617,7 @@ $('sharePdf').onclick = async () => {
 };
 
 // ---------- clear ----------
-$('openClr').onclick = () => { $('clrText').textContent = 'This empties the counts, sales, card total and opening fund of ' + store.settings.names[venue] + ' for ' + $('dLabel').textContent + '. The other till stays as it is.'; $('clr').showModal(); };
+$('openClr').onclick = () => { $('clrText').textContent = 'This empties the counts, sales, POS and opening fund of ' + store.settings.names[venue] + ' for ' + $('dLabel').textContent + '. The other till stays as it is.'; $('clr').showModal(); };
 $('doClr').onclick = () => { pset(pkey(), null); edit(d => { d[venue] = blankTill(); }); $('clr').close(); render(); };
 
 // ---------- settings ----------
@@ -800,7 +800,7 @@ setSync('Saved on this device');
     else { if (done) { expr = ''; done = false; } if (last !== '%') expr += k; }
     paint();
   }
-  const names = { fund: 'Opening fund', sales: 'Cash sales', card: 'Card / POS' };
+  const names = { fund: 'Opening fund', sales: 'Cash sales', card: 'POS' };
   const track = e => {
     const el = e.target;
     if (el.closest && el.closest('#lockArea') && (el.type === 'number' || el.hasAttribute('data-money'))) {
