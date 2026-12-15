@@ -118,6 +118,13 @@ pre .rd{color:var(--short);font-weight:700}
 .cfoot .btn{min-width:84px;padding:0 14px}
 .cfoot .ccalc{width:50px;min-width:50px;padding:0;display:grid;place-items:center;background:var(--field);border:1px solid var(--line);color:var(--ink)}
 .cfoot .ccalc svg{width:24px;height:24px}
+#takings .tk{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#takings .tk small{display:block;color:var(--mute);font-size:13px;font-weight:400;margin-top:2px}
+#takings .tk b{font-size:18px;white-space:nowrap}
+#takings .tk > span{min-width:0}
+#takings .tk.all{border-bottom:0;padding-top:12px}
+#takings .tk.all span{font-weight:700;font-size:17px}
+#takings .tk.all b{font-size:24px;color:var(--gold-d)}
 .btn.danger{background:none;color:var(--short);border:1px solid var(--line)}
 .note{font-size:13px;color:var(--mute);margin:14px 2px 0}
 .sync{font-size:13px;color:#a29d93;margin:8px 0 0;min-height:20px}
@@ -220,6 +227,13 @@ h1{white-space:nowrap}
    <div class="row"><span>Physical counted</span><b id="physical">0,00 €</b></div>
   </div>
   <div class="diff" id="diff"><div><div class="lab" style="margin:0;color:inherit">Difference</div><strong id="diffVal">0,00 €</strong></div><span id="diffTag">Even</span></div>
+ </div>
+
+ <div class="card pmOnly" id="takings">
+  <h2>Today's takings (cash + POS)</h2>
+  <div class="tk"><span><span id="tkN1">BK Brennero</span><small id="tkD1"></small></span><b id="tkT1">0,00 €</b></div>
+  <div class="tk"><span><span id="tkN2">Bar</span><small id="tkD2"></small></span><b id="tkT2">0,00 €</b></div>
+  <div class="tk all"><span>Both tills<small id="tkDA"></small></span><b id="tkTA">0,00 €</b></div>
  </div>
 
  <div class="card">
@@ -430,6 +444,16 @@ function render() {
   fill($('sales'), t.sales == null ? '' : (t.sales/100).toFixed(2));
   fill($('card'), t.card == null ? '' : (t.card/100).toFixed(2));
   $('totalSales').textContent = eur((t.sales || 0) + (t.card || 0));
+  // takings of the day for both tills, so it's clear at once how much came in
+  let cA = 0, pA = 0;
+  ['v1','v2'].forEach((v, i) => {
+    const x = till(v), c = x.sales || 0, p = x.card || 0; cA += c; pA += p;
+    $('tkN' + (i + 1)).textContent = store.settings.names[v];
+    $('tkD' + (i + 1)).textContent = 'Cash ' + eur(c) + ' + POS ' + eur(p);
+    $('tkT' + (i + 1)).textContent = eur(c + p);
+  });
+  $('tkDA').textContent = 'Cash ' + eur(cA) + ' + POS ' + eur(pA);
+  $('tkTA').textContent = eur(cA + pA);
   applyTheme();
   showPhoto();
   DEN.forEach(c => {
