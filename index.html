@@ -413,7 +413,6 @@ async function pset(k, v) {
   return new Promise(r => { try { const tx = db.transaction('p', 'readwrite'); v ? tx.objectStore('p').put(v, k) : tx.objectStore('p').delete(k); tx.oncomplete = tx.onerror = () => r(); } catch(e) { r(); } });
 }
 function showPhoto() {
-  document.querySelector('.photoBox').style.display = venue === 'v1' ? '' : 'none'; // the Bar has no cashier report
   const k = pkey();
   pget(k).then(p => { if (pkey() !== k) return; $('photoWrap').hidden = !p; $('camBtn').hidden = !!p; if (p) $('photo').src = p.d; });
 }
@@ -564,7 +563,7 @@ function receipt() {
       out.push(pad('Physical counted', eur(ph)));
       if (!am) out.push('', 'CHECK', pad('Should have', eur(fundOf(t, v) + salesOf(t, v))), '  (opening fund + all sales)', pad('We have', eur(ph + (t.card || 0))), '  (cash counted + POS)');
       out.push(diffLine(ph - ex));
-      if (!am && v === 'v1') out.push(pad('Cashier report photo', photos[pkey(v, k)] ? 'yes' : 'no'));
+      if (!am) out.push(pad('Cashier report photo', photos[pkey(v, k)] ? 'yes' : 'no'));
       out.push('', '='.repeat(32), '');
     });
     out.push(sh + ' - BOTH TILLS', ...(am ? [] : [pad('POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '');
@@ -586,7 +585,7 @@ $('openRc').onclick = async () => {
   $('rcPhotos').innerHTML = shift !== 'pm' ? '' : ['v1','v2'].filter(v => photos[pkey(v)]).map(v => '<p>' + esc(store.settings.names[v]) + ' - cashier report</p><img alt="" src="' + photos[pkey(v)].d + '">').join('');
   $('rcText').innerHTML = receipt().split('\n').map(l => isRound(l) ? '<span class="rd">' + esc(l) + '</span>' : esc(l)).join('\n'); $('rcMsg').textContent = ''; lockSend(); $('rc').showModal(); };
 // afternoon: nothing can be saved or sent until both tills have the cashier report photo
-function missingPhotos() { return shift !== 'pm' ? [] : ['v1'].filter(v => !photos[pkey(v)]).map(v => store.settings.names[v]); } // only BK has a cashier report receipt
+function missingPhotos() { return shift !== 'pm' ? [] : ['v1','v2'].filter(v => !photos[pkey(v)]).map(v => store.settings.names[v]); } // both tills need the report photo
 function lockSend() {
   const m = missingPhotos();
   ['savePdf','sharePdf','copy','saveTxt'].forEach(id => { const b = $(id); if (b) b.disabled = m.length > 0; });
