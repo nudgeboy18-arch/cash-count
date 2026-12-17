@@ -225,9 +225,9 @@ h1{white-space:nowrap}
    <div class="row pmOnly"><label for="sales">ALL DAY SALES (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="row pmOnly"><label for="card">POS (€)<small style="display:block;font-weight:400;opacity:.65;font-size:11px">from the POS machine total, not the till report</small></label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="pmOnly photoBox">
-    <button class="btn ghost" id="camBtn" type="button">📷 Photo of cashier report</button>
+    <button class="btn ghost" id="camBtn" type="button">📷 REPORT &amp; POS PHOTO SHOT</button><small class="camHint" style="display:block;text-align:center;opacity:.65;font-size:11px;margin-top:4px">Put the till report and the POS machine receipt side by side in one photo</small>
     <input id="cam" type="file" accept="image/*" capture="environment" hidden>
-    <div id="photoWrap" hidden><img id="photo" alt="Photo of the cashier report"><div class="pbtns"><button class="btn ghost" id="camAgain" type="button">📷 Take again</button><button class="btn danger" id="delPhoto" type="button">Remove photo</button></div></div>
+    <div id="photoWrap" hidden><img id="photo" alt="Report and POS photo"><div class="pbtns"><button class="btn ghost" id="camAgain" type="button">📷 Take again</button><button class="btn danger" id="delPhoto" type="button">Remove photo</button></div></div>
    </div>
    <div class="row pmOnly" id="cashNet"><span id="cashNetL">Cash (Fiscale − POS)</span><b id="cashNetV">0,00 €</b></div>
    <div class="row pmOnly"><span>Total sales (cash + POS)</span><b id="totalSales">0,00 €</b></div>
@@ -414,7 +414,7 @@ async function pset(k, v) {
 }
 function showPhoto() {
   const k = pkey();
-  pget(k).then(p => { if (pkey() !== k) return; $('photoWrap').hidden = !p; $('camBtn').hidden = !!p; if (p) $('photo').src = p.d; });
+  pget(k).then(p => { if (pkey() !== k) return; $('photoWrap').hidden = !p; $('camBtn').hidden = !!p; document.querySelector('.camHint').style.display = p ? 'none' : 'block'; if (p) $('photo').src = p.d; });
 }
 function shrink(file) {
   return new Promise((res, rej) => {
@@ -563,7 +563,7 @@ function receipt() {
       out.push(pad('Physical counted', eur(ph)));
       if (!am) out.push('', 'CHECK', pad('Should have', eur(fundOf(t, v) + salesOf(t, v))), '  (opening fund + all sales)', pad('We have', eur(ph + (t.card || 0))), '  (cash counted + POS)');
       out.push(diffLine(ph - ex));
-      if (!am) out.push(pad('Cashier report photo', photos[pkey(v, k)] ? 'yes' : 'no'));
+      if (!am) out.push(pad('Report & POS photo', photos[pkey(v, k)] ? 'yes' : 'no'));
       out.push('', '='.repeat(32), '');
     });
     out.push(sh + ' - BOTH TILLS', ...(am ? [] : [pad('POS both', eur(cardAll)), pad('Total sales both', eur(cashAll + cardAll))]), pad('Expected cash both', eur(exAll)), pad('Physical both', eur(phAll)), diffLine(phAll - exAll), '');
@@ -582,7 +582,7 @@ function receipt() {
 const isRound = l => l.startsWith('Coins counted as');
 $('openRc').onclick = async () => {
   if (shift === 'pm') await Promise.all(['v1','v2'].map(v => pget(pkey(v))));
-  $('rcPhotos').innerHTML = shift !== 'pm' ? '' : ['v1','v2'].filter(v => photos[pkey(v)]).map(v => '<p>' + esc(store.settings.names[v]) + ' - cashier report</p><img alt="" src="' + photos[pkey(v)].d + '">').join('');
+  $('rcPhotos').innerHTML = shift !== 'pm' ? '' : ['v1','v2'].filter(v => photos[pkey(v)]).map(v => '<p>' + esc(store.settings.names[v]) + ' - report & POS photo</p><img alt="" src="' + photos[pkey(v)].d + '">').join('');
   $('rcText').innerHTML = receipt().split('\n').map(l => isRound(l) ? '<span class="rd">' + esc(l) + '</span>' : esc(l)).join('\n'); $('rcMsg').textContent = ''; lockSend(); $('rc').showModal(); };
 // afternoon: nothing can be saved or sent until both tills have the cashier report photo
 function missingPhotos() { return shift !== 'pm' ? [] : ['v1','v2'].filter(v => !photos[pkey(v)]).map(v => store.settings.names[v]); } // both tills need the report photo
@@ -590,7 +590,7 @@ function lockSend() {
   const m = missingPhotos();
   ['savePdf','sharePdf','copy','saveTxt'].forEach(id => { const b = $(id); if (b) b.disabled = m.length > 0; });
   $('rcMsg').classList.toggle('warn', m.length > 0);
-  if (m.length) $('rcMsg').textContent = '📷 Photo of the cashier report missing: ' + m.join(' and ') + '. Close this, open that till and tap "Photo of cashier report". Then you can save or send.';
+  if (m.length) $('rcMsg').textContent = '📷 Report & POS photo missing: ' + m.join(' and ') + '. Close this, open that till and tap "REPORT & POS PHOTO SHOT". Then you can save or send.';
 }
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('rcText').textContent); $('rcMsg').textContent = 'Copied. Paste it in WhatsApp.'; }
@@ -616,7 +616,7 @@ function makePdf() {
       const ih = 72 * p.h / p.w;
       doc.addPage([80, Math.max(90, ih + 16)], 'p');
       doc.setTextColor(0, 0, 0); doc.setFont('courier', 'bold');
-      doc.text(store.settings.names[v].toUpperCase() + ' - CASHIER REPORT', 4, 8);
+      doc.text(store.settings.names[v].toUpperCase() + ' - REPORT & POS PHOTO', 4, 8);
       try { doc.addImage(p.d, 'JPEG', 4, 12, 72, ih); } catch(e) {}
     });
     return doc.output('blob');
