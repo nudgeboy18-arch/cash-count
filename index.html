@@ -105,6 +105,9 @@ pre .rd{color:var(--short);font-weight:700}
 #rcPhotos p{margin:10px 0 0;font-weight:700}
 #rc .btn:disabled{opacity:.35}
 #rcMsg.warn{color:var(--short);font-weight:700}
+#rcMsg .miss{margin:4px 0 0;padding-left:18px}
+#rcMsg .miss li{margin:6px 0}
+#rcMsg .miss a{color:var(--short);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 #openCoins{width:100%;margin-top:4px}
 /* bills & coins pop-up: whole screen, everything fits, nothing scrolls */
 #coinsDlg{width:100%;max-width:560px;height:100vh;height:100dvh;max-height:none;margin:0 auto;border-radius:0;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
@@ -596,14 +599,25 @@ function missingPhotos() { return shift !== 'pm' ? [] : ['v1','v2'].filter(v => 
 // nothing can be saved or sent until both tills have bills & coins counted
 function missingCount() { return ['v1','v2'].filter(v => !physicalOf(till(v))).map(v => store.settings.names[v]); }
 function lockSend() {
-  const c = missingCount(), m = missingPhotos(), msg = [];
-  if (c.length) msg.push('💶 Bills & coins not counted: ' + c.join(' and ') + '. Close this, open that till and tap the bills & coins button.');
-  if (m.length) msg.push('📷 Report & POS photo missing: ' + m.join(' and ') + '. Close this, open that till and tap the 📷 photo button.');
-  const lock = msg.length > 0;
+  const items = [];
+  ['v1','v2'].forEach(v => {
+    if (!physicalOf(till(v))) items.push({ v, k: 'count', t: '💶 ' + store.settings.names[v] + ' - bills & coins' });
+    if (shift === 'pm' && !photos[pkey(v)]) items.push({ v, k: 'photo', t: '📷 ' + photoName[v] + ' - report & POS photo' });
+  });
+  const lock = items.length > 0;
   ['savePdf','sharePdf','copy','saveTxt'].forEach(id => { const b = $(id); if (b) b.disabled = lock; });
   $('rcMsg').classList.toggle('warn', lock);
-  if (lock) $('rcMsg').textContent = msg.join(' ') + ' Then you can save or send.';
+  if (lock) $('rcMsg').innerHTML = 'Missing - tap to fix:<ul class="miss">' + items.map(i => '<li><a data-v="' + i.v + '" data-k="' + i.k + '">' + esc(i.t) + '</a></li>').join('') + '</ul>';
 }
+// tapping a missing item closes the receipt and takes you straight to it
+$('rcMsg').addEventListener('click', e => {
+  const a = e.target.closest('a[data-k]'); if (!a) return;
+  $('rc').close();
+  if (venue !== a.dataset.v) $('tab-' + a.dataset.v).click();
+  const b = a.dataset.k === 'photo' ? $('camBtn') : $('openCoins');
+  if (b.disabled || b.hidden) { $('pick').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  b.scrollIntoView({ block: 'center' }); b.click();
+});
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('rcText').textContent); $('rcMsg').textContent = 'Copied. Paste it in WhatsApp.'; }
   catch(e) { const r = document.createRange(); r.selectNodeContents($('rcText')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('rcMsg').textContent = 'Text selected: copy it with your phone menu.'; }
