@@ -414,16 +414,23 @@ async function pset(k, v) {
 }
 function showPhoto() {
   const k = pkey();
-  pget(k).then(p => { if (pkey() !== k) return; $('photoWrap').hidden = !p; $('camBtn').hidden = !!p; document.querySelector('.camHint').style.display = p ? 'none' : 'block'; if (p) $('photo').src = p.d; });
+  pget(k).then(p => { if (pkey() !== k) return; $('photoWrap').hidden = !p; $('camBtn').textContent = '📷 ' + photoName[venue] + ' - REPORT & POS PHOTO'; $('camBtn').hidden = !!p; document.querySelector('.camHint').style.display = p ? 'none' : 'block'; if (p) $('photo').src = p.d; });
 }
-function shrink(file) {
+const photoName = { v1: 'BURGER KING', v2: 'BAR NERO' }; // written on the photo and its button
+function shrink(file, label) {
   return new Promise((res, rej) => {
     const img = new Image(), u = URL.createObjectURL(file);
     img.onload = () => {
       const s = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
       const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, w, h);
+      if (label) { // stamp which till this photo belongs to, so BK and Bar can't be mixed up
+        const bh = Math.max(44, Math.round(h * 0.06)); cx.fillStyle = 'rgba(0,0,0,.78)'; cx.fillRect(0, 0, w, bh);
+        cx.fillStyle = '#fff'; cx.textBaseline = 'middle'; let fs = Math.round(bh * 0.5);
+        do { cx.font = '700 ' + fs + 'px system-ui,sans-serif'; } while (cx.measureText(label).width > w - 20 && --fs > 8);
+        cx.fillText(label, 10, bh / 2);
+      }
       URL.revokeObjectURL(u);
       res({ d: cv.toDataURL('image/jpeg', 0.72), w, h });
     };
@@ -533,7 +540,7 @@ document.addEventListener('input', e => {
 $('camBtn').onclick = $('camAgain').onclick = () => $('cam').click();
 $('cam').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const p = await shrink(f); await pset(pkey(), p); edit(d => { d[venue] = d[venue] || blankTill(); d[venue].photo = true; }); render(); }
+  try { const p = await shrink(f, photoName[venue] + ' · REPORT & POS · ' + new Date().toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })); await pset(pkey(), p); edit(d => { d[venue] = d[venue] || blankTill(); d[venue].photo = true; }); render(); }
   catch(err) { alert('Could not read that photo. Try again.'); }
 });
 $('delPhoto').onclick = async () => { await pset(pkey(), null); edit(d => { d[venue] = d[venue] || blankTill(); delete d[venue].photo; }); render(); };
@@ -582,15 +589,15 @@ function receipt() {
 const isRound = l => l.startsWith('Coins counted as');
 $('openRc').onclick = async () => {
   if (shift === 'pm') await Promise.all(['v1','v2'].map(v => pget(pkey(v))));
-  $('rcPhotos').innerHTML = shift !== 'pm' ? '' : ['v1','v2'].filter(v => photos[pkey(v)]).map(v => '<p>' + esc(store.settings.names[v]) + ' - report & POS photo</p><img alt="" src="' + photos[pkey(v)].d + '">').join('');
+  $('rcPhotos').innerHTML = shift !== 'pm' ? '' : ['v1','v2'].filter(v => photos[pkey(v)]).map(v => '<p>' + photoName[v] + ' - report & POS photo</p><img alt="" src="' + photos[pkey(v)].d + '">').join('');
   $('rcText').innerHTML = receipt().split('\n').map(l => isRound(l) ? '<span class="rd">' + esc(l) + '</span>' : esc(l)).join('\n'); $('rcMsg').textContent = ''; lockSend(); $('rc').showModal(); };
 // afternoon: nothing can be saved or sent until both tills have the cashier report photo
-function missingPhotos() { return shift !== 'pm' ? [] : ['v1','v2'].filter(v => !photos[pkey(v)]).map(v => store.settings.names[v]); } // both tills need the report photo
+function missingPhotos() { return shift !== 'pm' ? [] : ['v1','v2'].filter(v => !photos[pkey(v)]).map(v => photoName[v]); } // both tills need the report photo
 function lockSend() {
   const m = missingPhotos();
   ['savePdf','sharePdf','copy','saveTxt'].forEach(id => { const b = $(id); if (b) b.disabled = m.length > 0; });
   $('rcMsg').classList.toggle('warn', m.length > 0);
-  if (m.length) $('rcMsg').textContent = '📷 Report & POS photo missing: ' + m.join(' and ') + '. Close this, open that till and tap "REPORT & POS PHOTO SHOT". Then you can save or send.';
+  if (m.length) $('rcMsg').textContent = '📷 Report & POS photo missing: ' + m.join(' and ') + '. Close this, open that till and tap the 📷 photo button. Then you can save or send.';
 }
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('rcText').textContent); $('rcMsg').textContent = 'Copied. Paste it in WhatsApp.'; }
@@ -616,7 +623,7 @@ function makePdf() {
       const ih = 72 * p.h / p.w;
       doc.addPage([80, Math.max(90, ih + 16)], 'p');
       doc.setTextColor(0, 0, 0); doc.setFont('courier', 'bold');
-      doc.text(store.settings.names[v].toUpperCase() + ' - REPORT & POS PHOTO', 4, 8);
+      doc.text(photoName[v] + ' - REPORT & POS PHOTO', 4, 8);
       try { doc.addImage(p.d, 'JPEG', 4, 12, 72, ih); } catch(e) {}
     });
     return doc.output('blob');
