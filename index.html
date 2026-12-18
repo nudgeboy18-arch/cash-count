@@ -224,7 +224,7 @@ h1{white-space:nowrap}
  <div class="card">
   <h2>Cash-up for the day</h2>
   <div class="sum">
-   <div class="row"><label for="fund">Opening fund (€)</label><input class="t" id="fund" type="text" inputmode="decimal" autocomplete="off" data-money></div>
+   <div class="row"><label for="fund">Opening fund (€)<small id="fundHint" style="display:block;font-weight:400;opacity:.7;font-size:11px"></small></label><input class="t" id="fund" type="text" inputmode="decimal" autocomplete="off" data-money></div>
    <p class="amnote">Morning: count the opening fund only (fondo cassa). Sales and POS are for the afternoon count.</p>
    <div class="row pmOnly"><label for="sales">ALL DAY SALES (€)</label><input class="t" id="sales" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
    <div class="row pmOnly"><label for="card">POS (€)<small style="display:block;font-weight:400;opacity:.65;font-size:11px">from the POS machine total, not the till report</small></label><input class="t" id="card" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="0"></div>
@@ -475,6 +475,8 @@ function render() {
   $('lockArea').classList.toggle('locked', locked);
   $('lockArea').querySelectorAll('input, button').forEach(el => el.disabled = locked);
   fill($('fund'), (fundOf(t, venue)/100).toFixed(2));
+  { const amHere = physicalOf(till(venue, keyOf(date, 'am'))); // morning count on THIS phone?
+    $('fundHint').textContent = shift !== 'pm' || t.fund != null ? '' : amHere ? '✓ from this morning\'s count' : 'Morning counted on another phone? Type "Afternoon starts with" from the morning receipt (WhatsApp)'; }
   fill($('sales'), t.sales == null ? '' : (t.sales/100).toFixed(2));
   fill($('card'), t.card == null ? '' : (t.card/100).toFixed(2));
   $('totalSales').textContent = eur(salesOf(t, venue));
@@ -583,6 +585,7 @@ function receipt() {
       out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
       if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
       out.push(pad('Physical counted', eur(ph)));
+      if (am && ph) out.push(pad('Afternoon starts with', eur(ph)));
       if (!am) out.push('', 'CHECK', pad('Should have', eur(fundOf(t, v, k) + salesOf(t, v))), '  (opening fund + all sales)', pad('We have', eur(ph + (t.card || 0))), '  (cash counted + POS)');
       out.push(diffLine(ph - ex));
       if (!am) out.push(pad('Report & POS photo', photos[pkey(v, k)] ? 'yes' : 'no'));
