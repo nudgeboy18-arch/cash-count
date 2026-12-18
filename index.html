@@ -370,7 +370,12 @@ const blankTill = v => ({ fund: null, sales: null, card: null, counts: {} });
 let who = '';
 function day(d = keyOf()) { return store.days[d] || { counter:'', v1: blankTill(), v2: blankTill(), t: 0 }; }
 function till(v = venue, d = keyOf()) { return day(d)[v] || blankTill(); }
-function fundOf(t, v) { return t.fund == null ? store.settings.funds[v] : t.fund; }
+// afternoon opening fund = the EXACT money the morning counted (so a morning shortage stays with the morning)
+function fundOf(t, v, k = keyOf()) {
+  if (t.fund != null) return t.fund;
+  if (k.endsWith('-pm')) { const m = physicalOf(till(v, k.slice(0, -3))); if (m) return m; }
+  return store.settings.funds[v];
+}
 const COIN_MAX = 200; // €2 and below are coins
 const billsOf = t => DEN.filter(c => c > COIN_MAX).reduce((a,c) => a + c * (t.counts[c] || 0), 0);
 const coinsOf = t => DEN.filter(c => c <= COIN_MAX).reduce((a,c) => a + c * (t.counts[c] || 0), 0);
@@ -378,13 +383,14 @@ const coinsOf = t => DEN.filter(c => c <= COIN_MAX).reduce((a,c) => a + c * (t.c
 const roundCoins = c => { const r = c % 500; return r >= 300 ? c - r + 500 : c - r; };
 const rounding = () => store.settings.roundCoins !== false;
 const coinsCounted = t => rounding() ? roundCoins(coinsOf(t)) : coinsOf(t);
-function physicalOf(t) { return billsOf(t) + coinsCounted(t); }
+// Short/Over always uses the exact money; the €5 rounding is only shown as "Coins counted as"
+function physicalOf(t) { return billsOf(t) + coinsOf(t); }
 // the Bar also rings every POS payment into the till, so its till total includes POS: the cash is till total minus POS
 const posInTill = v => true; // both tills: the till total already includes POS
 const salesLab = v => v === 'v2' ? 'Fiscale' : 'All day sales';
 const cashOf = (t, v) => (t.sales || 0) - (posInTill(v) ? (t.card || 0) : 0);
 const salesOf = (t, v) => cashOf(t, v) + (t.card || 0);
-function expectedOf(t, v, am = shift === 'am') { return fundOf(t, v) + (am ? 0 : cashOf(t, v)); }
+function expectedOf(t, v, am = shift === 'am', k = keyOf()) { return fundOf(t, v, k) + (am ? 0 : cashOf(t, v)); }
 
 function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e) {} }
 const timers = {};
@@ -569,15 +575,15 @@ function receipt() {
     const name = dd.counter || (s === shift ? who : '') || '-';
     let out = [], exAll = 0, phAll = 0, cardAll = 0, cashAll = 0;
     ['v1','v2'].forEach(v => {
-      const t = till(v, k), ex = expectedOf(t, v, am), ph = physicalOf(t);
+      const t = till(v, k), ex = expectedOf(t, v, am, k), ph = physicalOf(t);
       exAll += ex; phAll += ph; cardAll += t.card || 0; cashAll += cashOf(t, v);
       out.push(store.settings.names[v].toUpperCase() + ' - ' + sh + ' CASH-UP', when, pad('Counted by', name), '-'.repeat(32),
-        pad('Opening fund', eur(fundOf(t, v))), ...(am ? [] : [...(posInTill(v) ? [pad(salesLab(v), eur(t.sales || 0))] : []), pad('Cash sales', eur(cashOf(t, v))), pad('POS', eur(t.card || 0)), pad('Total sales', eur(salesOf(t, v)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
+        pad('Opening fund', eur(fundOf(t, v, k))), ...(am ? [] : [...(posInTill(v) ? [pad(salesLab(v), eur(t.sales || 0))] : []), pad('Cash sales', eur(cashOf(t, v))), pad('POS', eur(t.card || 0)), pad('Total sales', eur(salesOf(t, v)))]), pad('Expected cash', eur(ex)), '', 'BILLS & COINS');
       const rows = DEN.filter(c => t.counts[c]).map(c => pad(denLabel(c) + ' x ' + t.counts[c], eur(c * t.counts[c])));
       out.push(...(rows.length ? rows : ['(nothing counted)']), '-'.repeat(32), pad('Bills', eur(billsOf(t))), pad('Coins (exact)', eur(coinsOf(t))));
       if (rounding()) out.push(pad('Coins counted as', eur(coinsCounted(t))));
       out.push(pad('Physical counted', eur(ph)));
-      if (!am) out.push('', 'CHECK', pad('Should have', eur(fundOf(t, v) + salesOf(t, v))), '  (opening fund + all sales)', pad('We have', eur(ph + (t.card || 0))), '  (cash counted + POS)');
+      if (!am) out.push('', 'CHECK', pad('Should have', eur(fundOf(t, v, k) + salesOf(t, v))), '  (opening fund + all sales)', pad('We have', eur(ph + (t.card || 0))), '  (cash counted + POS)');
       out.push(diffLine(ph - ex));
       if (!am) out.push(pad('Report & POS photo', photos[pkey(v, k)] ? 'yes' : 'no'));
       out.push('', '='.repeat(32), '');
@@ -748,7 +754,7 @@ $('openHist').onclick = () => {
   const days = Object.keys(store.days).filter(hasData).sort().reverse();
   let tot = 0, shortDays = 0;
   const rows = days.map(d => {
-    const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v, !d.endsWith('-pm')); return { v, df, sales: (t.sales || 0) + (t.card || 0) }; });
+    const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v, !d.endsWith('-pm'), d); return { v, df, sales: (t.sales || 0) + (t.card || 0) }; });
     const df = parts[0].df + parts[1].df; tot += df; if (df < 0) shortDays++;
     const dl = parseYmd(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + (d.endsWith('-pm') ? ' · 🌙 Afternoon' : ' · ☀️ Morning');
     return `<div class="hrow${d === keyOf() ? ' cur' : ''}"><button type="button" class="hopen" data-d="${d}">
