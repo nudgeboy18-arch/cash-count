@@ -111,7 +111,8 @@ pre .rd{color:var(--short);font-weight:700}
 #openCoins{width:100%;margin-top:4px}
 /* bills & coins pop-up: whole screen, everything fits, nothing scrolls */
 #coinsDlg{width:100%;max-width:560px;height:100vh;height:100dvh;max-height:none;margin:0 auto;border-radius:0;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
-#coinsDlg[open]{display:flex;flex-direction:column}
+#coinsDlg[open]{display:flex;flex-direction:column;position:fixed;inset:0;z-index:999} /* stays full screen even if iOS drops the pop-up layer */
+html:has(#coinsDlg[open]),html:has(#coinsDlg[open]) body{overflow:hidden}
 #coinsDlg .db{flex:1;min-height:0;display:flex;flex-direction:column;padding:calc(4px + env(safe-area-inset-top)) 12px 0;overflow:hidden}
 #coinsDlg #dens{flex:1;min-height:0;display:grid;grid-template-rows:repeat(13,minmax(36px,1fr));overflow:auto;overscroll-behavior:none}
 #coinsDlg .den{min-height:0;gap:6px;padding:2px 0}
@@ -547,7 +548,12 @@ $('cam').addEventListener('change', async e => {
   catch(err) { alert('Could not read that photo. Try again.'); }
 });
 $('delPhoto').onclick = async () => { await pset(pkey(), null); edit(d => { d[venue] = d[venue] || blankTill(); delete d[venue].photo; }); render(); };
-$('openCoins').onclick = () => $('coinsDlg').showModal();
+$('openCoins').onclick = () => { const d = $('coinsDlg'); if (d.open) d.close(); d.showModal(); };
+// iPhone Safari sometimes drops an open pop-up back into the page after the screen locks or you switch apps: put it back
+function refixCoins() { const d = $('coinsDlg'); let m = true; try { m = d.matches(':modal'); } catch(e) {} if (d.open && !m) { d.close(); d.showModal(); } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(refixCoins, 50); });
+window.addEventListener('pageshow', () => setTimeout(refixCoins, 50));
+window.addEventListener('orientationchange', () => setTimeout(refixCoins, 300));
 $('coinsCalc').onclick = () => $('openCalc').click();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
