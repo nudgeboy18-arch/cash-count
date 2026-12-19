@@ -172,6 +172,7 @@ main{padding-bottom:96px}
 .bl{display:flex;align-items:center;gap:10px}
 #logo{width:42px;height:42px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}
 .hb{display:flex;gap:6px}
+#refreshApp{font-size:18px;padding:0 11px;line-height:1}
 .hist{display:grid;gap:8px}
 .hrow{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:14px;background:var(--field);overflow:hidden}
 .hopen{flex:1;min-width:0;display:block;text-align:left;border:0;background:none;padding:10px 12px}
@@ -197,7 +198,7 @@ h1{white-space:nowrap}
 <body>
 <header>
  <div class="wrap">
-  <div class="brand"><div class="bl"><img id="logo" alt="" hidden><h1>Cash <span>Count</span></h1></div><div class="hb"><button class="gear" id="openHist" type="button">History</button><button class="gear" id="openSet" type="button">Settings</button></div></div>
+  <div class="brand"><div class="bl"><img id="logo" alt="" hidden><h1>Cash <span>Count</span></h1></div><div class="hb"><button class="gear" id="refreshApp" type="button" title="Get the latest version">↻</button><button class="gear" id="openHist" type="button">History</button><button class="gear" id="openSet" type="button">Settings</button></div></div>
   <div class="tabs" role="tablist" id="tabs">
    <button role="tab" id="tab-v1" data-v="v1" aria-selected="true">BK Brennero</button>
    <button role="tab" id="tab-v2" data-v="v2" aria-selected="false">Bar</button>
@@ -683,6 +684,7 @@ $('openClr').onclick = () => { $('clrText').textContent = 'This empties the coun
 $('doClr').onclick = () => { pset(pkey(), null); edit(d => { d[venue] = blankTill(); }); $('clr').close(); render(); };
 
 // ---------- settings ----------
+$('refreshApp').onclick = () => { location.href = location.pathname + '?v=' + Date.now(); }; // get newest version without deleting the home-screen app
 $('openSet').onclick = () => {
   const s = store.settings;
   $('n1').value = s.names.v1; $('n2').value = s.names.v2;
