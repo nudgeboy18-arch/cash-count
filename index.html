@@ -71,6 +71,14 @@ input.t{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10
 .diff.short{background:var(--short-bg);color:var(--short)}.diff.short span{background:var(--short);color:var(--card)}
 .diff.over{background:var(--over-bg);color:var(--over)}.diff.over span{background:var(--over);color:var(--card)}
 .diff.ok span{background:var(--gold);color:var(--on-gold)}
+.why{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.why p{margin:0 0 10px;font-size:15px}
+.why .lab{margin:0 0 6px}
+.why .btn{width:100%;margin-bottom:12px}
+.why .done{color:var(--over);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chips button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:0 14px;font-size:15px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
 h2{font-size:17px;margin:0 0 2px}
 .hint{font-size:13px;color:var(--mute);margin:0 0 8px}
 .den{display:grid;grid-template-columns:64px minmax(0,1fr) 92px;align-items:center;gap:8px;min-height:54px;border-bottom:1px solid var(--line)}
@@ -245,6 +253,13 @@ h1{white-space:nowrap}
    <div class="chkrow"><span>We have<small id="chkHD"></small></span><b id="chkH">0,00 €</b></div>
   </div>
   <div class="diff" id="diff"><div><div class="lab" style="margin:0;color:inherit">Difference</div><strong id="diffVal">0,00 €</strong></div><span id="diffTag">Even</span></div>
+  <div class="why" id="why" hidden>
+   <p id="whyMsg"></p>
+   <button class="btn main" id="recount" type="button">🔁 Count again</button>
+   <p class="lab" id="whyLab">Reason</p>
+   <div class="chips" id="chips"></div>
+   <input class="t" id="whyNote" type="text" maxlength="60" autocomplete="off" placeholder="Note (optional)" aria-label="Note about the difference">
+  </div>
  </div>
 
  <div class="card pmOnly" id="takings">
@@ -338,6 +353,7 @@ h1{white-space:nowrap}
   <div class="sw" id="sw"></div>
   <label><span class="lab">Staff names for the ‹ › arrows (comma between names)</span><input class="t" id="staff"></label>
   <label class="chk"><input type="checkbox" id="rnd"><span>Round coins to €5 (pondo cassa rule: €3+ rounds up, less rounds down)</span></label>
+  <label><span class="lab">Ask to count again when short or over by at least (€)</span><input class="t" id="lim" type="text" inputmode="decimal" autocomplete="off" data-money></label>
   <button class="btn main" id="saveSet" type="button" style="width:100%">Save</button>
  </div>
 </dialog>
@@ -392,6 +408,18 @@ const salesLab = v => v === 'v2' ? 'Fiscale' : 'All day sales';
 const cashOf = (t, v) => (t.sales || 0) - (posInTill(v) ? (t.card || 0) : 0);
 const salesOf = (t, v) => cashOf(t, v) + (t.card || 0);
 function expectedOf(t, v, am = shift === 'am', k = keyOf()) { return fundOf(t, v, k) + (am ? 0 : cashOf(t, v)); }
+
+// ---------- short / over: count again + reason ----------
+const REASONS = ['Wrong change', 'Typed wrong in till or POS', 'Money taken out', "Don't know", 'Other'];
+const limit = () => store.settings.limit == null ? 500 : store.settings.limit; // cents
+// difference of a finished count; null while the till is not counted yet (or the afternoon has no sales typed)
+function diffOf(v, k = keyOf()) {
+  const t = till(v, k), am = !k.endsWith('-pm'), ph = physicalOf(t);
+  return !ph || (!am && t.sales == null) ? null : ph - expectedOf(t, v, am, k);
+}
+const isBig = df => !!df && Math.abs(df) >= limit();
+const recounted = t => t.re != null && t.re === physicalOf(t); // the second count must match the money shown now
+const whyText = t => [t.why, (t.note || '').trim()].filter(Boolean).join(' - ');
 
 function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e) {} }
 const timers = {};
@@ -521,6 +549,17 @@ function render() {
   const box = $('diff');
   box.className = 'diff ' + (df < 0 ? 'short' : df > 0 ? 'over' : 'ok');
   $('diffTag').textContent = df < 0 ? 'Short' : df > 0 ? 'Over' : 'Even';
+  { const d = diffOf(venue), big = isBig(d), re = recounted(t);
+    $('why').hidden = !d;
+    if (d) {
+      const amount = (d < 0 ? 'Short ' : 'Over ') + eur(Math.abs(d));
+      $('whyMsg').textContent = !big ? 'Small difference: ' + amount + '.' : re ? '✓ Counted again. Still ' + amount.toLowerCase() + '.' : amount + '. Count the bills and coins again before you send the receipt.';
+      $('whyMsg').className = big && re ? 'done' : '';
+      $('recount').hidden = !big || re;
+      $('whyLab').textContent = big ? 'Reason (needed)' : 'Reason (optional)';
+      $('chips').innerHTML = REASONS.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${t.why === x}"${locked ? ' disabled' : ''}>${esc(x)}</button>`).join('');
+      fill($('whyNote'), t.note || '');
+    } }
 }
 
 // ---------- events ----------
@@ -563,6 +602,22 @@ function refixCoins() { const d = $('coinsDlg'); let m = true; try { m = d.match
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(refixCoins, 50); });
 window.addEventListener('pageshow', () => setTimeout(refixCoins, 50));
 window.addEventListener('orientationchange', () => setTimeout(refixCoins, 300));
+// "Count again" opens the same pop-up; the second count is noted when it is closed
+let recounting = false;
+$('recount').onclick = () => { $('openCoins').click(); recounting = true; };
+$('coinsDlg').addEventListener('close', () => {
+  if ($('coinsDlg').open || !recounting) return; // iPhone fix closes and reopens it: not finished yet
+  recounting = false;
+  edit(d => { d[venue].re = physicalOf(d[venue]); });
+  render();
+});
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const x = REASONS[+b.dataset.i];
+  edit(d => { d[venue].why = d[venue].why === x ? '' : x; });
+  render();
+});
+$('whyNote').addEventListener('input', e => edit(d => { d[venue].note = e.target.value.replace(/[^\x20-\x7e\u00a0-\u00ff€]/g, ''); }));
 $('coinsCalc').onclick = () => $('openCalc').click();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
@@ -589,6 +644,9 @@ function receipt() {
       if (am && ph) out.push(pad('Afternoon starts with', eur(ph)));
       if (!am) out.push('', 'CHECK', pad('Should have', eur(fundOf(t, v, k) + salesOf(t, v))), '  (opening fund + all sales)', pad('We have', eur(ph + (t.card || 0))), '  (cash counted + POS)');
       out.push(diffLine(ph - ex));
+      { const d = diffOf(v, k);
+        if (isBig(d)) out.push(pad('Counted again', recounted(t) ? 'yes' : 'no'));
+        if (d && whyText(t)) out.push(...('Reason: ' + whyText(t)).match(/.{1,32}(?=\s|$)|.{1,32}/g).map(x => x.trim())); }
       if (!am) out.push(pad('Report & POS photo', photos[pkey(v, k)] ? 'yes' : 'no'));
       out.push('', '='.repeat(32), '');
     });
@@ -618,6 +676,10 @@ function lockSend() {
   const items = [];
   ['v1','v2'].forEach(v => {
     if (!physicalOf(till(v))) items.push({ v, k: 'count', t: '💶 ' + store.settings.names[v] + ' - bills & coins' });
+    // old days can't be counted again, so this is asked for today only
+    const t = till(v), big = date === ymd(new Date()) && isBig(diffOf(v)), nm = store.settings.names[v];
+    if (big && !recounted(t)) items.push({ v, k: 'recount', t: '🔁 ' + nm + ' - count again (' + signed(diffOf(v)) + ')' });
+    if (big && !t.why) items.push({ v, k: 'why', t: '✏️ ' + nm + ' - reason for the difference' });
     if (shift === 'pm' && !photos[pkey(v)]) items.push({ v, k: 'photo', t: '📷 ' + photoName[v] + ' - report & POS photo' });
   });
   const lock = items.length > 0;
@@ -630,7 +692,8 @@ $('rcMsg').addEventListener('click', e => {
   const a = e.target.closest('a[data-k]'); if (!a) return;
   $('rc').close();
   if (venue !== a.dataset.v) $('tab-' + a.dataset.v).click();
-  const b = a.dataset.k === 'photo' ? $('camBtn') : $('openCoins');
+  const b = a.dataset.k === 'photo' ? $('camBtn') : a.dataset.k === 'recount' ? $('recount') : $('openCoins');
+  if (a.dataset.k === 'why') { $('why').scrollIntoView({ block: 'center' }); return; }
   if (b.disabled || b.hidden) { $('pick').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   b.scrollIntoView({ block: 'center' }); b.click();
 });
@@ -691,6 +754,7 @@ $('openSet').onclick = () => {
   $('f1').value = (s.funds.v1/100).toFixed(2).replace('.', ','); $('f2').value = (s.funds.v2/100).toFixed(2).replace('.', ',');
   $('rnd').checked = s.roundCoins !== false;
   $('staff').value = staffList().join(', ');
+  $('lim').value = (limit()/100).toFixed(2).replace('.', ',');
   draft = { logo: s.logo || '', accent: s.accent || ACCENTS[0] };
   paintDraft();
   $('set').showModal();
@@ -700,6 +764,7 @@ $('saveSet').onclick = () => {
   s.names = { v1: $('n1').value.trim() || 'Till 1', v2: $('n2').value.trim() || 'Till 2' };
   s.funds = { v1: toCents($('f1').value), v2: toCents($('f2').value) };
   s.roundCoins = $('rnd').checked;
+  s.limit = $('lim').value.trim() === '' ? 500 : toCents($('lim').value);
   s.staff = $('staff').value.split(',').map(x => x.trim()).filter(Boolean);
   s.logo = draft.logo; s.accent = draft.accent;
   s.t = Date.now();
@@ -759,12 +824,12 @@ $('openHist').onclick = () => {
   const days = Object.keys(store.days).filter(hasData).sort().reverse();
   let tot = 0, shortDays = 0;
   const rows = days.map(d => {
-    const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v, !d.endsWith('-pm'), d); return { v, df, sales: (t.sales || 0) + (t.card || 0) }; });
+    const parts = ['v1', 'v2'].map(v => { const t = till(v, d); const df = physicalOf(t) - expectedOf(t, v, !d.endsWith('-pm'), d); return { v, df, why: diffOf(v, d) ? whyText(t) : '', sales: (t.sales || 0) + (t.card || 0) }; });
     const df = parts[0].df + parts[1].df; tot += df; if (df < 0) shortDays++;
     const dl = parseYmd(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + (d.endsWith('-pm') ? ' · 🌙 Afternoon' : ' · ☀️ Morning');
     return `<div class="hrow${d === keyOf() ? ' cur' : ''}"><button type="button" class="hopen" data-d="${d}">
       <div class="htop"><span>${dl}</span><span class="${cls(df)}">${signed(df)}</span></div>
-      <div class="hsub"><span>${esc(day(d).counter || 'no name')}</span>${parts.map(p => `<span>${esc(store.settings.names[p.v])}: <b class="${cls(p.df)}">${signed(p.df)}</b></span>`).join('')}<span>Sales ${eur(parts[0].sales + parts[1].sales)}</span></div></button><button type="button" class="hdel" data-del="${d}" aria-label="Delete ${dl}">Delete</button></div>`;
+      <div class="hsub"><span>${esc(day(d).counter || 'no name')}</span>${parts.map(p => `<span>${esc(store.settings.names[p.v])}: <b class="${cls(p.df)}">${signed(p.df)}</b></span>`).join('')}<span>Sales ${eur(parts[0].sales + parts[1].sales)}</span>${parts.filter(p => p.why).map(p => `<span>✏️ ${esc(store.settings.names[p.v])}: ${esc(p.why)}</span>`).join('')}</div></button><button type="button" class="hdel" data-del="${d}" aria-label="Delete ${dl}">Delete</button></div>`;
   });
   $('histBody').innerHTML = days.length
     ? `<div class="hsum"><span>${days.length} count${days.length > 1 ? 's' : ''} · ${shortDays} short</span><b class="${cls(tot)}">${signed(tot)}</b></div><div class="hist">${rows.join('')}</div>`
